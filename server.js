@@ -368,8 +368,14 @@ function ensureDailyQuests(profile,date){if(profile.dailyQuestDate!==date){profi
 function maybeGrantProfileAvatar(profile,chance){if(Math.random()>=chance)return null;const available=PROFILE_AVATAR_IDS.filter(id=>!profile.unlockedAvatars.includes(id));if(!available.length)return null;const id=available[Math.floor(Math.random()*available.length)];profile.unlockedAvatars.push(id);return {id};}
 
 app.get('/api/health', async (_req, res) => {
-  try { await pool.query('SELECT 1'); res.json({ ok: true, database: 'connected' }); }
-  catch { res.status(503).json({ ok: false, database: 'unavailable' }); }
+  res.set('Access-Control-Allow-Origin', '*');
+
+  try {
+    await pool.query('SELECT 1');
+    res.json({ ok: true, database: 'connected' });
+  } catch {
+    res.status(503).json({ ok: false, database: 'unavailable' });
+  }
 });
 
 app.post('/api/auth/register', authLimiter, async (req, res) => {
