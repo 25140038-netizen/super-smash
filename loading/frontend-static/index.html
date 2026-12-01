@@ -1,8 +1,179 @@
-<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#030712"><meta name="description" content="Super Smash Island Cloud"><link rel="manifest" href="./manifest.json"><title>Super Smash Island Cloud</title><style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#030712;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}body{min-height:100vh;display:grid;place-items:center;overflow:hidden;background:linear-gradient(90deg,#123f9b 0%,#123f9b 50%,#9f2335 50%,#9f2335 100%)}.embers{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(#93c5fd 1px,transparent 1.8px),radial-gradient(#fda4af 1px,transparent 2px);background-size:83px 91px,137px 151px;background-position:0 0,37px 51px;opacity:.22;animation:drift 12s linear infinite}@keyframes drift{to{background-position:0 -180px,37px -220px}}.panel{position:relative;width:min(92vw,560px);padding:42px 30px;text-align:center;border:1px solid #93c5fd66;border-radius:28px;background:#080d18dd;box-shadow:0 0 80px #2563eb33,0 0 80px #ef444433,0 24px 80px #0009;backdrop-filter:blur(12px)}.logo{width:104px;height:104px;margin:0 auto 18px;border-radius:28px;display:grid;place-items:center;background:linear-gradient(145deg,#1d4ed8,#2563eb 55%,#60a5fa);box-shadow:0 0 35px #3b82f688;animation:pulse 2s ease-in-out infinite}.logo svg{width:66px;height:66px;filter:drop-shadow(0 3px 5px #431407)}@keyframes pulse{50%{transform:scale(1.055);box-shadow:0 0 55px #f9731699}}h1{font-size:clamp(25px,6vw,38px);line-height:1;margin:0;font-weight:950;letter-spacing:.02em}h1{color:#60a5fa}h1 span{color:#fb7185}.sub{color:#94a3b8;font-size:13px;margin:12px 0 30px}.track{height:9px;background:#1e293b;border-radius:20px;overflow:hidden;border:1px solid #334155}.bar{height:100%;width:32%;border-radius:20px;background:linear-gradient(90deg,#3b82f6,#93c5fd,#ef4444,#fb7185);box-shadow:0 0 18px #60a5fa;animation:load 1.8s ease-in-out infinite}@keyframes load{0%{transform:translateX(-110%);width:30%}50%{width:58%}100%{transform:translateX(220%);width:30%}}#status{margin:18px 0 0;color:#bfdbfe;font-weight:750;font-size:13px;letter-spacing:.08em;text-transform:uppercase}.hint{color:#64748b;font-size:11px;margin-top:22px}button{margin-top:20px;border:1px solid #60a5fa88;background:linear-gradient(90deg,#1d4ed8,#991b1b);color:#fff;padding:11px 20px;border-radius:12px;font-weight:800;display:none;cursor:pointer}
-</style><script src="./config.js"></script></head><body><div class="embers"></div><main class="panel"><div class="logo"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M35 4c3 13-8 15-5 26 2 5 7 6 9 1 2-4 1-8 0-11 13 9 19 21 13 32-5 9-15 12-25 8C12 54 8 43 12 32c3-8 10-13 14-20 0 9 2 12 5 14C34 19 39 13 35 4Z" fill="#dbeafe"/><path d="M34 31c1 7-6 9-5 15 1 5 7 7 11 4 6-4 3-11-6-19Z" fill="#2563eb"/></svg></div><h1>SUPER SMASH <span>ISLAND</span></h1><p class="sub">Preparando la isla. El combate está por comenzar.</p><div class="track"><div class="bar"></div></div><p id="status">Despertando el servidor...</p><p class="hint">La conexión puede tardar un poco si el servidor estaba inactivo.</p><button id="retry">Reintentar conexión</button></main><script>
-const statusEl=document.getElementById('status'),retry=document.getElementById('retry');let busy=false,attempt=0;const base=String(window.SSI_API_BASE_URL||'').replace(/\/$/,'');
-async function connect(){if(busy)return;busy=true;retry.style.display='none';if(!base||base.includes('TU-SERVICIO')){statusEl.textContent='Configura la URL del servidor en config.js';retry.style.display='inline-block';busy=false;return;}while(true){attempt++;statusEl.textContent=attempt<3?'Despertando el servidor...':attempt<8?'Asignando recursos y conectando...':'El servidor está tardando. Seguimos intentando...';try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);const r=await fetch(base+'/api/health',{method:'GET',cache:'no-store',credentials:'include',signal:controller.signal});clearTimeout(timer);if(r.ok){const data=await r.json();if(data.ok){statusEl.textContent='¡Isla lista! Entrando al juego...';location.replace('./game.html');return;}}}catch(e){}await new Promise(resolve=>setTimeout(resolve,2500));}}
-retry.addEventListener('click',connect);connect();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-</script></body></html>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0878ff">
+  <title>Super Smash Island</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: Arial, Helvetica, sans-serif;
+      color: white;
+      background: #080d1c;
+    }
+
+    .background {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      z-index: -1;
+    }
+
+    .blue {
+      width: 50%;
+      background: linear-gradient(145deg, #0878ff, #063b9e);
+    }
+
+    .red {
+      width: 50%;
+      background: linear-gradient(215deg, #ff3434, #9d101f);
+    }
+
+    .shade {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse, transparent 5%, #050817aa 100%);
+    }
+
+    .content {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 25px;
+      position: relative;
+    }
+
+    .logo {
+      font-size: clamp(38px, 8vw, 76px);
+      font-weight: 1000;
+      line-height: 1;
+      letter-spacing: -3px;
+      text-transform: uppercase;
+      text-shadow: 0 5px 0 #111827, 0 10px 25px #0009;
+    }
+
+    .logo span {
+      display: block;
+      color: #ffe45c;
+    }
+
+    .subtitle {
+      margin-top: 14px;
+      font-size: 13px;
+      letter-spacing: 5px;
+      font-weight: bold;
+      color: #ffffffdd;
+    }
+
+    .loader {
+      width: 220px;
+      height: 9px;
+      margin-top: 55px;
+      background: #ffffff44;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .loader::after {
+      content: "";
+      display: block;
+      width: 40%;
+      height: 100%;
+      border-radius: 20px;
+      background: white;
+      animation: loading 1.3s ease-in-out infinite;
+    }
+
+    @keyframes loading {
+      from { transform: translateX(-110%); }
+      to { transform: translateX(260%); }
+    }
+
+    #status {
+      margin-top: 22px;
+      font-size: 14px;
+      color: #ffffffdf;
+    }
+
+    .small {
+      position: absolute;
+      bottom: 22px;
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: #ffffff99;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="background">
+    <div class="blue"></div>
+    <div class="red"></div>
+  </div>
+  <div class="shade"></div>
+
+  <main class="content">
+    <div class="logo">
+      SUPER SMASH
+      <span>ISLAND</span>
+    </div>
+
+    <div class="subtitle">CLOUD EDITION</div>
+
+    <div class="loader"></div>
+
+    <div id="status">Despertando el servidor...</div>
+
+    <div class="small">PREPARANDO LA ISLA</div>
+  </main>
+
+  <script>
+    const SERVER = "https://super-smash.onrender.com";
+    const statusText = document.getElementById("status");
+
+    async function checkServer() {
+      try {
+        statusText.textContent = "Conectando con la isla...";
+
+        const response = await fetch(
+          SERVER + "/api/health",
+          { cache: "no-store" }
+        );
+
+        if (!response.ok) {
+          throw new Error("Servidor todavía no disponible");
+        }
+
+        const data = await response.json();
+
+        if (data.ok === true) {
+          statusText.textContent = "¡Isla preparada! Entrando...";
+          setTimeout(() => {
+            window.location.replace(SERVER);
+          }, 900);
+          return;
+        }
+
+        throw new Error("Esperando al servidor");
+      } catch (error) {
+        statusText.textContent = "El servidor está despertando...";
+
+        setTimeout(checkServer, 4000);
+      }
+    }
+
+    checkServer();
+  </script>
+</body>
+</html>
