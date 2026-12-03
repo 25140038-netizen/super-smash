@@ -133,47 +133,22 @@
 
     <div class="loader"></div>
 
-    <div id="status">Despertando el servidor...</div>
+    <div id="status">Preparando la entrada...</div>
 
     <div class="small">PREPARANDO LA ISLA</div>
   </main>
 
   <script>
-    const SERVER = "https://super-smash.onrender.com";
+    // Esta página solo muestra la pantalla de carga.
+    // No consulta la API ni depende del estado del servidor para continuar.
+    const GAME_URL = "https://super-smash.onrender.com";
     const statusText = document.getElementById("status");
 
-    async function checkServer() {
-      try {
-        statusText.textContent = "Conectando con la isla...";
-
-        const response = await fetch(
-          SERVER + "/api/health",
-          { cache: "no-store" }
-        );
-
-        if (!response.ok) {
-          throw new Error("Servidor todavía no disponible");
-        }
-
-        const data = await response.json();
-
-        if (data.ok === true) {
-          statusText.textContent = "¡Isla preparada! Entrando...";
-          setTimeout(() => {
-            window.location.replace(SERVER);
-          }, 900);
-          return;
-        }
-
-        throw new Error("Esperando al servidor");
-      } catch (error) {
-        statusText.textContent = "El servidor está despertando...";
-
-        setTimeout(checkServer, 4000);
-      }
-    }
-
-    checkServer();
+    // Mantiene la animación actual y después abre el juego principal.
+    window.setTimeout(() => {
+      statusText.textContent = "¡Listo! Entrando a Super Smash Island...";
+      window.location.replace(GAME_URL);
+    }, 3200);
   </script>
 </body>
 </html>
