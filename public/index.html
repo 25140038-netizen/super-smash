@@ -1142,7 +1142,7 @@ Guardar
       }
       async progress(type,amount=1){if(!sessionManager.authenticated||sessionManager.isGuest||!amount)return;try{const d=await cloudApi('/api/daily/progress',{method:'POST',body:JSON.stringify({type,amount})});if(d.user)sessionManager.applyServerUser(d.user,false);this.render();}catch(e){console.warn('No se pudo actualizar la misión:',e.message);}}
       async claimStreak(){const d=await cloudApi('/api/daily/streak/claim',{method:'POST',body:'{}'});if(d.user)sessionManager.applyServerUser(d.user,false);this.state={...(this.state||{}),streakDaysRemaining:0};this.render();const prize=d.prize||{};let msg=`Día ${d.day}: ${describeWeeklyReward(prize)}.`;if(d.avatarDrop)msg+=` ¡También conseguiste la foto ${PROFILE_AVATAR_BY_ID[d.avatarDrop.id]?.name||d.avatarDrop.id}!`;document.getElementById('daily-last-reward').textContent=msg;alert(msg);}
-      async claimQuest(id){const d=await cloudApi('/api/daily/quest/claim',{method:'POST',body:JSON.stringify({questId:id})});if(d.user)sessionManager.applyServerUser(d.user,false);this.render();document.getElementById('daily-last-reward').textContent=`Misión reclamada: +${d.reward} ${d.rewardType==='cups'?'copas':'monedas'}.${d.avatarDrop?' ¡Foto de perfil desbloqueada!':''}`;}
+      async claimQuest(id){const d=await cloudApi('/api/daily/quest/claim',{method:'POST',body:JSON.stringify({questId:id})});if(d.user)sessionManager.applyServerUser(d.user,false);this.render();const isCups=d.rewardType==='cups';const amount=Number(d.reward)||0;let detail=`GANASTE ${amount.toLocaleString('es-MX')} ${isCups?'COPAS':'MONEDAS'}`;if(d.avatarDrop)detail+=' + FOTO DE PERFIL';document.getElementById('daily-last-reward').textContent=`Misión reclamada: +${amount} ${isCups?'copas':'monedas'}.${d.avatarDrop?' ¡Foto de perfil desbloqueada!':''}`;window.showRewardCelebration?.({icon:d.avatarDrop?'🖼️':isCups?'🏆':'🪙',heading:'¡MISIÓN COMPLETADA!',detail,sub:d.avatarDrop?'También desbloqueaste una foto de perfil.':'Recompensa añadida a tu cuenta'});}
       simulateNextDay(){const key='ssi_daily_debug_v1';let d={date:new Date().toISOString().slice(0,10),day:0,quests:[]};try{d=JSON.parse(localStorage.getItem(key)||'null')||d;}catch(_){}const next=new Date(`${d.date}T12:00:00Z`);next.setUTCDate(next.getUTCDate()+1);d.date=next.toISOString().slice(0,10);d.day=(Number(d.day)||0)+1;d.quests=[];localStorage.setItem(key,JSON.stringify(d));console.info('DailySystemManager debug: día simulado',d);alert(`Día de prueba avanzado a ${d.date}. Este modo no modifica las recompensas reales de Neon.`);return d;}
       resetData(){localStorage.removeItem('ssi_daily_debug_v1');this.state=null;console.info('DailySystemManager debug: datos locales de prueba reiniciados.');alert('Datos locales de prueba reiniciados. El progreso real de tu cuenta en Neon se conserva.');}
     }
@@ -1183,7 +1183,9 @@ Guardar
         if(data.user)sessionManager.applyServerUser(data.user,false);
         const prize=data.prize||{};
         const labels={coins:'🪙 monedas',cups:'🏆 copas',gems:'💎 gemas'};
-        if(disc){const sectors=prize.type==='coins'?[22.5,67.5,112.5,157.5]:prize.type==='cups'?[202.5,247.5]:[292.5,337.5];const center=sectors[Math.floor(Math.random()*sectors.length)];disc.style.transform='rotate('+(360*5+360-center)+'deg)';}if(result)result.textContent='¡Ganaste '+(Number(prize.amount)||0)+' '+(labels[prize.type]||'premio')+'!';
+        if(disc){const sectors=prize.type==='coins'?[22.5,67.5,112.5,157.5]:prize.type==='cups'?[202.5,247.5]:[292.5,337.5];const center=sectors[Math.floor(Math.random()*sectors.length)];disc.style.transform='rotate('+(360*5+360-center)+'deg)';}const amount=Number(prize.amount)||0;const rewardLabel=labels[prize.type]||'premio';if(result)result.textContent='¡Ganaste '+amount+' '+rewardLabel+'!';
+        await new Promise(resolve=>setTimeout(resolve,4200));
+        const rewardIcons={coins:'🪙',cups:'🏆',gems:'💎'};const rewardNames={coins:'MONEDAS',cups:'COPAS',gems:'GEMAS'};window.showRewardCelebration?.({icon:rewardIcons[prize.type]||'🎁',heading:'¡PREMIO DE RULETA!',detail:`GANASTE ${amount.toLocaleString('es-MX')} ${rewardNames[prize.type]||'PREMIO'}`,sub:'Tu recompensa ya está guardada en tu cuenta'});
         if(data.nextAt&&sessionManager.currentUser)sessionManager.currentUser.wheelNextAt=data.nextAt;
         updateDailyWheelUI();
       }catch(e){
@@ -2352,7 +2354,9 @@ Guardar
         if (!topFighters.length) tableBody.innerHTML = '<tr><td colspan="4" class="py-4 px-4 text-center text-slate-400">Aún no hay jugadores en el ranking.</td></tr>';
         if (sessionManager.currentUser) {
           document.getElementById('rank-user-cups').innerText = sessionManager.currentUser.cups.toLocaleString();
-          document.getElementById('rank-user-title').innerText = getRankInfo(sessionManager.currentUser.cups).name;
+          const currentRank=getRankInfo(sessionManager.currentUser.cups);
+          document.getElementById('rank-user-title').innerText = currentRank.name;
+          try{const key='ssi_last_seen_rank_v1';const currentCups=Number(sessionManager.currentUser.cups)||0;const previous=Number(sessionStorage.getItem(key));if(sessionStorage.getItem(key)!==null&&currentCups>previous){const previousRank=getRankInfo(previous);if(previousRank.name!==currentRank.name)window.showRewardCelebration?.({icon:'🏆',heading:'¡ASCENSO DE RANGO!',detail:`¡LLEGASTE A ${String(currentRank.name).toLocaleUpperCase('es-MX')}!`,sub:`Ahora tienes ${currentCups.toLocaleString('es-MX')} copas. Sigue subiendo en el ranking.`});}sessionStorage.setItem(key,String(currentCups));}catch(_){}
         }
       } catch (error) {
         tableBody.innerHTML = '<tr><td colspan="4" class="py-4 px-4 text-center text-rose-300">No se pudo cargar el ranking en la nube.</td></tr>';
@@ -7876,6 +7880,46 @@ document.addEventListener('DOMContentLoaded', function () {
  if('serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{reg.update().catch(()=>{});}).catch(error=>console.warn('No se pudo registrar el Service Worker:',error)));
  }
+})();
+</script>
+
+<style id="ssi-reward-celebration-styles">
+#ssi-reward-celebration{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at center,rgba(30,41,59,.94),rgba(2,6,23,.98) 72%);opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s ease}
+#ssi-reward-celebration.open{opacity:1;visibility:visible}
+#ssi-reward-celebration .ssi-reward-card{width:min(100%,390px);padding:28px 22px 22px;text-align:center;border:1px solid rgba(250,204,21,.55);border-radius:26px;background:linear-gradient(160deg,#172554,#111827 62%,#312e81);box-shadow:0 0 55px rgba(59,130,246,.25),0 24px 70px #000b;transform:translateY(18px) scale(.82);transition:transform .42s cubic-bezier(.2,.9,.25,1.25)}
+#ssi-reward-celebration.open .ssi-reward-card{transform:translateY(0) scale(1)}
+#ssi-reward-celebration .ssi-reward-icon{font-size:clamp(5rem,24vw,7.5rem);line-height:1.15;display:block;filter:drop-shadow(0 0 18px rgba(250,204,21,.5));animation:ssiRewardFloat 1.15s ease-in-out infinite}
+#ssi-reward-celebration .ssi-reward-title{font-family:'Teko',sans-serif;font-size:clamp(2.5rem,12vw,3.7rem);font-weight:700;line-height:.95;color:#fde68a;text-shadow:0 0 18px rgba(245,158,11,.35);margin-top:12px}
+#ssi-reward-celebration .ssi-reward-detail{font-size:clamp(1.05rem,4.5vw,1.35rem);font-weight:900;color:#fff;margin-top:10px;overflow-wrap:anywhere}
+#ssi-reward-celebration .ssi-reward-sub{font-size:11px;color:#cbd5e1;margin-top:8px}
+#ssi-reward-celebration .ssi-reward-spark{position:absolute;font-size:20px;animation:ssiRewardSpark 1.8s ease-out infinite;pointer-events:none}
+#ssi-reward-celebration .ssi-reward-spark:nth-child(2){left:12%;top:23%;animation-delay:.2s}
+#ssi-reward-celebration .ssi-reward-spark:nth-child(3){right:13%;top:28%;animation-delay:.7s}
+#ssi-reward-celebration .ssi-reward-spark:nth-child(4){left:18%;bottom:22%;animation-delay:1s}
+#ssi-reward-celebration .ssi-reward-spark:nth-child(5){right:17%;bottom:19%;animation-delay:.45s}
+@keyframes ssiRewardFloat{0%,100%{transform:translateY(0) rotate(-5deg) scale(1)}50%{transform:translateY(-13px) rotate(5deg) scale(1.09)}}
+@keyframes ssiRewardSpark{0%,100%{transform:scale(.6) rotate(0);opacity:.25}50%{transform:scale(1.4) rotate(35deg);opacity:1}}
+@media(prefers-reduced-motion:reduce){#ssi-reward-celebration *,#ssi-reward-celebration::before{animation:none!important;transition:none!important}}
+</style>
+<div id="ssi-reward-celebration" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Recompensa conseguida">
+ <span class="ssi-reward-spark">✦</span><span class="ssi-reward-spark">✧</span><span class="ssi-reward-spark">✦</span><span class="ssi-reward-spark">✧</span>
+ <div class="ssi-reward-card"><span id="ssi-reward-icon" class="ssi-reward-icon">🏆</span><div id="ssi-reward-heading" class="ssi-reward-title">¡RECOMPENSA!</div><div id="ssi-reward-detail" class="ssi-reward-detail">GANASTE 10 COPAS</div><div id="ssi-reward-sub" class="ssi-reward-sub">Tu premio se guardó en tu cuenta</div><button id="ssi-reward-close" type="button" class="mt-6 w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-3 font-black text-white shadow-lg">¡GENIAL!</button></div>
+</div>
+<script id="ssi-reward-celebration-logic">
+(()=>{
+ let closeTimer=null;
+ window.showRewardCelebration=function({icon='🎁',heading='¡RECOMPENSA!',detail='¡GANASTE!',sub='Tu premio se guardó en tu cuenta'}={}){
+  const modal=document.getElementById('ssi-reward-celebration');if(!modal)return;
+  document.getElementById('ssi-reward-icon').textContent=icon;
+  document.getElementById('ssi-reward-heading').textContent=heading;
+  document.getElementById('ssi-reward-detail').textContent=detail;
+  document.getElementById('ssi-reward-sub').textContent=sub;
+  clearTimeout(closeTimer);modal.classList.add('open');modal.setAttribute('aria-hidden','false');
+ };
+ window.closeRewardCelebration=function(){const modal=document.getElementById('ssi-reward-celebration');if(!modal)return;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');};
+ document.getElementById('ssi-reward-close')?.addEventListener('click',window.closeRewardCelebration);
+ document.getElementById('ssi-reward-celebration')?.addEventListener('click',e=>{if(e.target.id==='ssi-reward-celebration')window.closeRewardCelebration();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')window.closeRewardCelebration();});
 })();
 </script>
 </body></html>
