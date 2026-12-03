@@ -5412,6 +5412,10 @@ function leaveRoom(silent = false, notify = true) {
       if (status) status.textContent = 'Búsqueda cancelada.';
     }
     function startOnlineGameSession() {
+      // El 1v1 aleatorio es una partida independiente: limpia cualquier estado
+      // residual de una sala anterior para que el bucle actualice player1/player2.
+      isRoomMatch = false;
+      window.roomFighters = [];
       isZombieMode = false; zombies = []; setZombieHud(false);
       lastNetworkSyncAt = -Infinity;
       mpStateSequence = 0; mpRemoteStateSequence = -1; mpLastRemoteStateAt = 0;
