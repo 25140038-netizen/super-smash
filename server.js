@@ -328,14 +328,40 @@ const QUEST_POOL = [
   {type:'wins',description:'Gana 5 partidas',target:5},
   {type:'wins',description:'Gana 8 partidas',target:8},
   {type:'specials',description:'Usa 30 habilidades especiales',target:30},
-  {type:'specials',description:'Usa 50 habilidades especiales',target:50}
+  {type:'specials',description:'Usa 50 habilidades especiales',target:50},
+  {type:'jumps',description:'Realiza 25 saltos',target:25},
+  {type:'jumps',description:'Realiza 50 saltos',target:50},
+  {type:'jumps',description:'Realiza 100 saltos',target:100},
+  {type:'jumps',description:'Realiza 150 saltos',target:150},
+  {type:'jumps',description:'Realiza 200 saltos',target:200},
+  {type:'minutes',description:'Juega durante 7 minutos',target:7},
+  {type:'minutes',description:'Juega durante 10 minutos',target:10},
+  {type:'minutes',description:'Juega durante 15 minutos',target:15},
+  {type:'minutes',description:'Juega durante 20 minutos',target:20},
+  {type:'minutes',description:'Juega durante 30 minutos',target:30},
+  {type:'minutes',description:'Juega durante 45 minutos',target:45}
 ];
 const GAME_TIME_ZONE = process.env.GAME_TIME_ZONE || 'America/Mexico_City';
 function utcDate(d=new Date()){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:GAME_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${v.year}-${v.month}-${v.day}`;}
 function shiftDate(date,days){const d=new Date(`${date}T12:00:00.000Z`);d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 function dateDiff(from,to){return Math.round((new Date(`${to}T12:00:00Z`)-new Date(`${from}T12:00:00Z`))/86400000);}
 function weekKey(date=utcDate()){const d=new Date(`${date}T12:00:00.000Z`);const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day+3);const first=new Date(Date.UTC(d.getUTCFullYear(),0,4));const week=1+Math.round(((d-first)/86400000-3+((first.getUTCDay()+6)%7))/7);return `${d.getUTCFullYear()}-W${String(week).padStart(2,'0')}`;}
-function newDailyQuests(date){const pool=[...QUEST_POOL];for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}return pool.slice(0,3).map((q,i)=>({...q,id:`${date}-${i}-${crypto.randomBytes(3).toString('hex')}`,reward:100+Math.floor(Math.random()*501),rewardType:Math.random()<0.22?'cups':'coins',progress:0,completed:false,claimed:false}));}
+function questDifficulty(q){
+ const value=Number(q.target)||0;
+ if((q.type==='minutes'&&value>=30)||(q.type==='jumps'&&value>=150)||(q.type==='damage'&&value>=8000)||(q.type==='matches'&&value>=12)||(q.type==='wins'&&value>=8)||(q.type==='specials'&&value>=30))return 3;
+ if((q.type==='minutes'&&value>=15)||(q.type==='jumps'&&value>=75)||(q.type==='damage'&&value>=5000)||(q.type==='matches'&&value>=8)||(q.type==='wins'&&value>=5)||(q.type==='specials'&&value>=20))return 2;
+ return 1;
+}
+function newDailyQuests(date){
+ const pool=[...QUEST_POOL];
+ for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+ return pool.slice(0,3).map((q,i)=>{
+  const difficulty=questDifficulty(q);
+  const reward=difficulty===3?900+Math.floor(Math.random()*701):difficulty===2?400+Math.floor(Math.random()*401):150+Math.floor(Math.random()*201);
+  const cupChance=difficulty===3?0.55:difficulty===2?0.32:0.12;
+  return {...q,id:date+'-'+i+'-'+crypto.randomBytes(3).toString('hex'),difficulty,reward,rewardType:Math.random()<cupChance?'cups':'coins',progress:0,completed:false,claimed:false};
+ });
+}
 function makeStreakRewards(){return [
  {type:'coins',amount:100},{type:'coins',amount:200},{type:'cups',amount:100},{type:'coins',amount:400},
  Math.random()<0.22?{type:'accessory',id:ACCESSORY_REWARD_IDS[Math.floor(Math.random()*ACCESSORY_REWARD_IDS.length)]}:{type:'coins',amount:500+Math.floor(Math.random()*301)},
@@ -1038,7 +1064,14 @@ app.post('/api/daily/streak/claim', requireAuth, async(req,res)=>{
  }catch(e){await client.query('ROLLBACK').catch(()=>{});jsonError(res,e);}finally{client.release();}
 });
 app.post('/api/daily/progress', requireAuth, async(req,res)=>{
- const type=String(req.body?.type||'');const amount=clampInt(req.body?.amount,0,10000,0);if(!['damage','matches','wins','specials'].includes(type)||!amount)return res.status(400).json({error:'Progreso no válido.'});
+ const type=String(req.body?.type||'');const amount=clampInt(req.body?.amount,0,10000,0);if(!['damage','matches','wins','specials','jumps','minutes'].includes(type)||!amount)return res.status(400).json({error:'Progreso no válido.'});
+ if(type==='minutes'){
+  if(amount!==1)return res.status(400).json({error:'El tiempo debe registrarse minuto a minuto.'});
+  const last=Number(req.session.dailyMinuteProgressAt)||0;
+  if(Date.now()-last<55000)return res.status(429).json({error:'Espera un poco antes de registrar otro minuto.'});
+  req.session.dailyMinuteProgressAt=Date.now();
+  await saveSession(req);
+ }
  const client=await pool.connect();try{await client.query('BEGIN');const q=await client.query('SELECT id,profile FROM ssi_users WHERE id=$1 FOR UPDATE',[req.session.userId]);if(!q.rowCount){await client.query('ROLLBACK');return res.status(401).json({error:'Inicia sesión otra vez.'});}
  const p=safeProfile(q.rows[0].profile);ensureDailyQuests(p,utcDate());for(const quest of p.dailyQuests){if(quest.type===type&&!quest.claimed){quest.progress=Math.min(quest.target,quest.progress+amount);quest.completed=quest.progress>=quest.target;}}
  const u=await client.query('UPDATE ssi_users SET profile=$1::jsonb,updated_at=NOW() WHERE id=$2 RETURNING id,username,profile,created_at,role',[JSON.stringify(p),q.rows[0].id]);await client.query('COMMIT');res.json({user:publicUser(u.rows[0])});
@@ -1048,7 +1081,7 @@ app.post('/api/daily/quest/claim', requireAuth, async(req,res)=>{
  const id=String(req.body?.questId||'');const client=await pool.connect();try{await client.query('BEGIN');const q=await client.query('SELECT id,username,profile,created_at,role FROM ssi_users WHERE id=$1 FOR UPDATE',[req.session.userId]);if(!q.rowCount){await client.query('ROLLBACK');return res.status(401).json({error:'Inicia sesión otra vez.'});}
  const row=q.rows[0],p=safeProfile(row.profile);ensureDailyQuests(p,utcDate());const quest=p.dailyQuests.find(x=>x.id===id);if(!quest){await client.query('ROLLBACK');return res.status(404).json({error:'Misión no encontrada.'});}if(!quest.completed||quest.claimed){await client.query('ROLLBACK');return res.status(400).json({error:'La misión no está lista para reclamar.'});}
  quest.claimed=true;const rewardType=quest.rewardType==='cups'?'cups':'coins';if(rewardType==='cups')p.cups=Math.min(2000000000,p.cups+quest.reward);else p.coins=Math.min(2000000000,p.coins+quest.reward);
- const avatarDrop=maybeGrantProfileAvatar(p,0.005);const u=await client.query('UPDATE ssi_users SET profile=$1::jsonb,updated_at=NOW() WHERE id=$2 RETURNING id,username,profile,created_at,role',[JSON.stringify(p),row.id]);await client.query('COMMIT');res.json({user:publicUser(u.rows[0]),reward:quest.reward,rewardType,avatarDrop});
+ const avatarChance=quest.difficulty>=3?0.18:quest.difficulty===2?0.07:0.015;const avatarDrop=maybeGrantProfileAvatar(p,avatarChance);const u=await client.query('UPDATE ssi_users SET profile=$1::jsonb,updated_at=NOW() WHERE id=$2 RETURNING id,username,profile,created_at,role',[JSON.stringify(p),row.id]);await client.query('COMMIT');res.json({user:publicUser(u.rows[0]),reward:quest.reward,rewardType,avatarDrop});
  }catch(e){await client.query('ROLLBACK').catch(()=>{});jsonError(res,e);}finally{client.release();}
 });
 
