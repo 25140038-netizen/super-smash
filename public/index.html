@@ -3115,8 +3115,15 @@ Guardar
         if (this.isRemote) {
           const tx = Number.isFinite(this.targetX) ? this.targetX : this.x;
           const ty = Number.isFinite(this.targetY) ? this.targetY : this.y;
-          this.x += (tx - this.x) * 0.46;
-          this.y += (ty - this.y) * 0.46;
+          const dx = tx - this.x, dy = ty - this.y;
+          // Corrección rápida ante saltos de red y suavizado estable en movimiento normal.
+          if (!this.networkPositionInitialized || Math.abs(dx) > 190 || Math.abs(dy) > 190) {
+            this.x = tx; this.y = ty;
+            this.networkPositionInitialized = true;
+          } else {
+            this.x += dx * 0.56;
+            this.y += dy * 0.56;
+          }
           if (this.jetpackBurst > 0) this.jetpackBurst--;
           if (this.armActionTimer > 0) this.armActionTimer--; else this.armAction = '';
           if (this.timeLockTimer > 0) this.timeLockTimer--;
@@ -4831,6 +4838,8 @@ function startRoomGame(playersInfo) {
     f.name = p.name || 'Rival';
     f.roomPeerId = p.peerId || '';
     f.isRemote = true;
+    f.networkPositionInitialized = false;
+    f.lastRoomSeq = 0;
     f.accessoryIds = Array.isArray(p.accessories) ? p.accessories.filter(id => ACCESSORIES.some(a => a.id === id)) : [];
     placeOnPlatform(f, spawnXFor(idx));
     f.stocks = 3;
@@ -6878,11 +6887,24 @@ function syncRoomState(now) {
   roomConns.forEach(sendLatestState);
 }
 function applyRoomState(data) {
-  if (!window.roomFighters || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
-  const f = window.roomFighters.find(rf => data.peerId && rf.roomPeerId === data.peerId) || window.roomFighters.find(rf => rf.name === data.name);
-  if (!f || (Number.isFinite(data.seq) && data.seq <= (f.lastRoomSeq || 0))) return;
-  f.lastRoomSeq = data.seq || 0;
-  f.targetX = data.x; f.targetY = data.y;
+  if (!window.roomFighters || !Number.isFinite(Number(data?.x)) || !Number.isFinite(Number(data?.y))) return;
+  const peerId = String(data.peerId || '');
+  const playerName = String(data.name || '');
+  const f = window.roomFighters.find(rf => peerId && rf.roomPeerId === peerId) ||
+    window.roomFighters.find(rf => playerName && rf.name === playerName);
+  if (!f) return;
+  const seq = Number(data.seq);
+  if (Number.isFinite(seq) && seq <= (f.lastRoomSeq || 0)) return;
+  f.lastRoomSeq = Number.isFinite(seq) ? seq : (f.lastRoomSeq || 0);
+  const nextX = Math.max(-200, Math.min(STAGE_WIDTH + 200, Number(data.x)));
+  const nextY = Math.max(-200, Math.min(STAGE_HEIGHT + 200, Number(data.y)));
+  f.targetX = nextX; f.targetY = nextY;
+  // El primer estado debe colocar al luchador directamente en su posición real.
+  // Así no aparece en el punto de reinicio del constructor ni cruza la arena al arrancar.
+  if (!f.networkPositionInitialized) {
+    f.x = nextX; f.y = nextY;
+    f.networkPositionInitialized = true;
+  }
   f.vx = Number(data.vx) || 0; f.vy = Number(data.vy) || 0;
   f.facing = data.facing === -1 ? -1 : 1;
   f.damage = Math.max(0, Number(data.damage) || 0);
