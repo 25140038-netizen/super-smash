@@ -128,6 +128,8 @@ function defaultProfile() {
   return {
     coins: 0,
     cups: 0,
+    gems: 0,
+    wheelNextAt: 0,
     wins: 0,
     unlockedChars: ['warrior'],
     selectedChar: 'warrior',
@@ -148,6 +150,8 @@ function safeProfile(value) {
   return {
     coins: clampInt(source.coins, 0, 2_000_000_000, 0),
     cups: clampInt(source.cups, 0, 2_000_000_000, 0),
+    gems: clampInt(source.gems, 0, 2_000_000_000, 0),
+    wheelNextAt: clampInt(source.wheelNextAt, 0, 9_999_999_999_999, 0),
     wins: clampInt(source.wins, 0, 2_000_000_000, 0),
     unlockedChars: unlocked,
     selectedChar: VALID_CHARACTERS.has(source.selectedChar) && unlocked.includes(source.selectedChar) ? source.selectedChar : 'warrior',
@@ -1082,6 +1086,29 @@ app.post('/api/daily/quest/claim', requireAuth, async(req,res)=>{
  const row=q.rows[0],p=safeProfile(row.profile);ensureDailyQuests(p,utcDate());const quest=p.dailyQuests.find(x=>x.id===id);if(!quest){await client.query('ROLLBACK');return res.status(404).json({error:'Misión no encontrada.'});}if(!quest.completed||quest.claimed){await client.query('ROLLBACK');return res.status(400).json({error:'La misión no está lista para reclamar.'});}
  quest.claimed=true;const rewardType=quest.rewardType==='cups'?'cups':'coins';if(rewardType==='cups')p.cups=Math.min(2000000000,p.cups+quest.reward);else p.coins=Math.min(2000000000,p.coins+quest.reward);
  const avatarChance=quest.difficulty>=3?0.18:quest.difficulty===2?0.07:0.015;const avatarDrop=maybeGrantProfileAvatar(p,avatarChance);const u=await client.query('UPDATE ssi_users SET profile=$1::jsonb,updated_at=NOW() WHERE id=$2 RETURNING id,username,profile,created_at,role',[JSON.stringify(p),row.id]);await client.query('COMMIT');res.json({user:publicUser(u.rows[0]),reward:quest.reward,rewardType,avatarDrop});
+ }catch(e){await client.query('ROLLBACK').catch(()=>{});jsonError(res,e);}finally{client.release();}
+});
+
+app.post('/api/daily/wheel/spin', requireAuth, async(req,res)=>{
+ const client=await pool.connect();
+ try{
+  await client.query('BEGIN');
+  const q=await client.query('SELECT id,username,profile,created_at,role FROM ssi_users WHERE id=$1 FOR UPDATE',[req.session.userId]);
+  if(!q.rowCount){await client.query('ROLLBACK');return res.status(401).json({error:'Inicia sesión otra vez.'});}
+  const row=q.rows[0],p=safeProfile(row.profile),now=Date.now();
+  if(p.wheelNextAt>now){await client.query('ROLLBACK');return res.status(429).json({error:'La ruleta todavía se está recargando.',nextAt:p.wheelNextAt,remainingMs:p.wheelNextAt-now});}
+  const roll=crypto.randomInt(1,10001);
+  let prize;
+  if(roll<=5000){prize={type:'coins',amount:100+crypto.randomInt(0,301)};p.coins=Math.min(2000000000,p.coins+prize.amount);}
+  else if(roll<=8000){prize={type:'cups',amount:5+crypto.randomInt(0,21)};p.cups=Math.min(2000000000,p.cups+prize.amount);}
+  else if(roll<=9700){prize={type:'gems',amount:1+crypto.randomInt(0,4)};p.gems=Math.min(2000000000,p.gems+prize.amount);}
+  else if(roll<=9950){prize={type:'gems',amount:4+crypto.randomInt(0,7)};p.gems=Math.min(2000000000,p.gems+prize.amount);}
+  else if(roll<=9995){prize={type:'gems',amount:11+crypto.randomInt(0,15)};p.gems=Math.min(2000000000,p.gems+prize.amount);}
+  else{prize={type:'gems',amount:26+crypto.randomInt(0,25)};p.gems=Math.min(2000000000,p.gems+prize.amount);}
+  p.wheelNextAt=now+5*60*1000;
+  const u=await client.query('UPDATE ssi_users SET profile=$1::jsonb,updated_at=NOW() WHERE id=$2 RETURNING id,username,profile,created_at,role',[JSON.stringify(p),row.id]);
+  await client.query('COMMIT');
+  res.json({user:publicUser(u.rows[0]),prize,nextAt:p.wheelNextAt});
  }catch(e){await client.query('ROLLBACK').catch(()=>{});jsonError(res,e);}finally{client.release();}
 });
 
