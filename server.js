@@ -309,6 +309,7 @@ const ACCESSORY_REWARD_PRICES = Object.fromEntries([1,2,3,4,11,12,13,14,21,22,23
 const ACCESSORY_REWARD_IDS = Object.keys(ACCESSORY_REWARD_PRICES);
 const MAP_REWARD_PRICES = {fire:800,sunset:1500,ice:2500,candy:4000,toxic:5000,volcano:8000,desert:15000,sakura:30000,neon:60000,gold:250000,rainbow:1000000};
 const QUEST_POOL = [
+  // Misiones originales, se conservan sin cambios.
   {type:'damage',description:'Inflige 500 de daño total',target:500},
   {type:'damage',description:'Inflige 1,200 de daño total',target:1200},
   {type:'matches',description:'Juega 2 partidas',target:2},
@@ -316,7 +317,18 @@ const QUEST_POOL = [
   {type:'wins',description:'Gana 1 partida',target:1},
   {type:'wins',description:'Gana 3 partidas',target:3},
   {type:'specials',description:'Usa 5 habilidades especiales',target:5},
-  {type:'specials',description:'Usa 10 habilidades especiales',target:10}
+  {type:'specials',description:'Usa 10 habilidades especiales',target:10},
+  // 10 retos avanzados nuevos.
+  {type:'damage',description:'Inflige 5,000 de daño total',target:5000},
+  {type:'damage',description:'Inflige 8,000 de daño total',target:8000},
+  {type:'damage',description:'Inflige 12,000 de daño total',target:12000},
+  {type:'matches',description:'Juega 8 partidas',target:8},
+  {type:'matches',description:'Juega 12 partidas',target:12},
+  {type:'matches',description:'Juega 15 partidas',target:15},
+  {type:'wins',description:'Gana 5 partidas',target:5},
+  {type:'wins',description:'Gana 8 partidas',target:8},
+  {type:'specials',description:'Usa 30 habilidades especiales',target:30},
+  {type:'specials',description:'Usa 50 habilidades especiales',target:50}
 ];
 const GAME_TIME_ZONE = process.env.GAME_TIME_ZONE || 'America/Mexico_City';
 function utcDate(d=new Date()){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:GAME_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${v.year}-${v.month}-${v.day}`;}
