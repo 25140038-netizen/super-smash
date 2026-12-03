@@ -4448,7 +4448,7 @@ function handleRoomMqttMessage(data) {
     }
     document.getElementById('room-status').textContent = 'Sala encontrada. Conectando...';
     if (Array.isArray(data.players)) {
-      roomPlayers = data.players.map(p => ({...p, accessories: Array.isArray(p.accessories) ? p.accessories : [], isHost: p.peerId === data.hostPeerId}));
+      roomPlayers = data.players.map(p => ({...p, accessories: Array.isArray(p.accessories) ? p.accessories : [], isHost: String(p.peerId || '') === String(data.hostPeerId)}));
       updateRoomPlayersList();
     }
     if (!roomConns.has(data.hostPeerId) && mpPeer) {
@@ -4466,18 +4466,20 @@ function setupRoomConnection(conn, amHost) {
   roomConns.set(peerKey, conn);
   conn.on('open', () => {
     const user = sessionManager.currentUser;
-    conn.send({
-      type: 'ROOM_HELLO',
-      name: user.username,
-      charId: user.selectedChar,
-      peerId: mpPeer.id,
-      accessories: getEquippedAccessoryIds(),
-      avatarId:user.selectedAvatar||null
-    });
-    if (isRoomHost) {
-      let p = roomPlayers.find(x => x.peerId === conn.peer || x.name === user.username);
+    // Solo el jugador que entra anuncia su identidad. El anfitrión ya está
+    // registrado en la sala y no debe enviar un ROOM_HELLO de vuelta.
+    if (!isRoomHost) {
+      conn.send({
+        type: 'ROOM_HELLO',
+        name: user.username,
+        charId: user.selectedChar,
+        peerId: mpPeer?.id || myPeerId || '',
+        accessories: getEquippedAccessoryIds(),
+        avatarId: user.selectedAvatar || null
+      });
     }
-    document.getElementById('room-status').textContent = isRoomHost ? 'Jugador conectado' : 'Conectado a la sala';
+    const status = document.getElementById('room-status');
+    if (status) status.textContent = isRoomHost ? 'Jugador conectado' : 'Conectado a la sala';
   });
   conn.on('data', (data) => handleRoomData(data, conn));
   conn.on('close', () => {
@@ -4599,7 +4601,8 @@ function handleRoomData(data, conn) {
     return;
   }
   if (data.type === 'ROOM_HELLO' && isRoomHost) {
-    const incomingPeerId = String(data.peerId || conn?.peer || '');
+    // PeerJS determina el ID real de la conexión; no confiar en el ID del payload.
+    const incomingPeerId = String(conn?.peer || data.peerId || '');
     const incomingName = String(data.name || 'Jugador').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16) || 'Jugador';
     const existing = roomPlayers.find(p => p.peerId === incomingPeerId || p.name === incomingName);
     if (roomGameStarted || (!existing && roomPlayers.length >= MAX_ROOM_PLAYERS)) {
@@ -4612,6 +4615,7 @@ function handleRoomData(data, conn) {
       existing.peerId = incomingPeerId;
       existing.name = incomingName;
       existing.conn = conn;
+      existing.isHost = false;
       existing.charId = CHARACTERS[data.charId] ? data.charId : 'warrior';
       existing.accessories = Array.isArray(data.accessories) ? data.accessories : existing.accessories || [];
       existing.avatarId = PROFILE_AVATAR_BY_ID[data.avatarId] ? data.avatarId : existing.avatarId || null;
@@ -4619,6 +4623,7 @@ function handleRoomData(data, conn) {
       roomPlayers.push({
         peerId: incomingPeerId,
         name: incomingName,
+        isHost: false,
         charId: CHARACTERS[data.charId] ? data.charId : 'warrior',
         avatarId:PROFILE_AVATAR_BY_ID[data.avatarId]?data.avatarId:null,
         conn: conn,
@@ -5010,6 +5015,7 @@ function leaveRoom(silent = false, notify = true) {
       if (mpMqttClient) { try { mpMqttClient.end(true); } catch (_) {} mpMqttClient = null; }
       document.getElementById('mp-status-text').innerText = "¡Oponente encontrado! Uniendo al combate...";
       document.getElementById('mp-queue-state').innerText = "¡Conectando!";
+      let handshakeWatchdog = null;
       mpConn.on('open', () => {
         if (generation !== mpQueueGeneration || mpConn !== conn) { try { conn.close(); } catch (_) {} return; }
         const user = sessionManager.currentUser;
@@ -5023,10 +5029,26 @@ function leaveRoom(silent = false, notify = true) {
           mapSkin: getActiveMapSkin()?.id || 'default',
           clientTime: Date.now()
         });
+        if (handshakeWatchdog) clearTimeout(handshakeWatchdog);
+        if (!mpRemoteReady) {
+          handshakeWatchdog = setTimeout(() => {
+            if (generation !== mpQueueGeneration || mpConn !== conn || mpRemoteReady ||
+                gameState === 'PLAYING' || gameState === 'INTRO') return;
+            const status = document.getElementById('mp-status-text');
+            if (status) status.textContent = 'El oponente no completó la sincronización. Buscando otra conexión...';
+            try { conn.close(); } catch (_) {}
+          }, 15000);
+        }
         maybeStartOnlineMatch();
       });
       mpConn.on('data', data => {
-        if (generation === mpQueueGeneration && mpConn === conn) handleNetworkData(data);
+        if (generation === mpQueueGeneration && mpConn === conn) {
+          if (data?.type === 'INIT_HANDSHAKE' && data.protocol === MP_PROTOCOL && data.arenaVersion === 1) {
+            mpRemoteReady = true;
+            if (handshakeWatchdog) { clearTimeout(handshakeWatchdog); handshakeWatchdog = null; }
+          }
+          handleNetworkData(data);
+        }
       });
       const offerWatchdog = setTimeout(() => {
         if (generation !== mpQueueGeneration || mpConn !== conn || conn.open) return;
@@ -5038,6 +5060,7 @@ function leaveRoom(silent = false, notify = true) {
       mpConn.on('open', () => clearTimeout(offerWatchdog));
       mpConn.on('error', (err) => {
         if (generation !== mpQueueGeneration || mpConn !== conn) return;
+        if (handshakeWatchdog) { clearTimeout(handshakeWatchdog); handshakeWatchdog = null; }
         clearTimeout(offerWatchdog);
         console.error('Peer connection error:', err);
         if (gameState === 'PLAYING' || gameState === 'INTRO') {
@@ -5052,6 +5075,7 @@ function leaveRoom(silent = false, notify = true) {
       });
       mpConn.on('close', () => {
         if (generation !== mpQueueGeneration || mpConn !== conn) return;
+        if (handshakeWatchdog) { clearTimeout(handshakeWatchdog); handshakeWatchdog = null; }
         mpConn = null;
         if (gameState === 'PLAYING' || gameState === 'INTRO') {
           alert('El oponente se ha desconectado.');
