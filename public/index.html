@@ -1121,7 +1121,7 @@ Guardar
         const prizeIcon=r=>r.type==='coins'?'🪙':r.type==='cups'?'🏆':r.type==='accessory'?(ACCESSORIES.find(a=>a.id===r.id)?.symbol||'🎭'):r.type==='map'?'🗺️':'🎁';
         if(track)track.innerHTML=prizes.map((r,i)=>{const done=i<(u.streakCount||0),active=i===(u.streakCount||0)&&!claimed&&!blocked;const cls=done?'border-emerald-400 bg-emerald-500/15':active?'border-amber-300 bg-amber-500/15':'border-slate-700 bg-slate-900';return `<div class="min-w-[112px] flex-1 rounded-xl border ${cls} p-2 text-center ${blocked?'opacity-50':''}"><div class="text-[9px] text-slate-400">DÍA ${i+1}</div><div class="text-xl my-1">${done?'✅':prizeIcon(r)}</div><div class="text-[10px] leading-tight font-black ${done?'text-emerald-300':'text-amber-200'}">${escapeDailyText(prizeLabel(r))}</div><div class="text-[9px] mt-1 ${done?'text-emerald-300':'text-slate-500'}">${done?'RECLAMADO':(active?'SIGUIENTE':'BLOQUEADO')}</div></div>`;}).join('');
         const date=document.getElementById('daily-quest-date');if(date)date.textContent=u.dailyQuestDate||'';
-        const quests=document.getElementById('daily-quests-list');if(quests)quests.innerHTML=(u.dailyQuests||[]).map(q=>{const cups=q.rewardType==='cups';return `<article class="rounded-xl border border-slate-700 bg-slate-900/80 p-3"><div class="text-xs font-bold text-white">${escapeDailyText(q.description)}</div><div class="h-2 rounded-full bg-slate-800 overflow-hidden my-3"><div class="h-full bg-cyan-400" style="width:${Math.min(100,100*q.progress/q.target)}%"></div></div><div class="flex justify-between text-[10px] text-slate-400"><span>${q.progress}/${q.target}</span><b class="text-amber-300">+${q.reward} ${cups?'🏆 copas':'🪙 monedas'}</b></div>${q.claimed?'<div class="mt-2 text-xs text-emerald-300 font-black">RECLAMADA</div>':q.completed?`<button onclick="claimDailyQuest('${q.id}')" class="mt-2 w-full rounded-lg bg-emerald-500 text-slate-950 py-2 text-xs font-black">RECLAMAR</button>`:'<div class="mt-2 text-[10px] text-slate-500">En progreso</div>'}</article>`;}).join('')||'<p class="text-xs text-slate-400">Cargando misiones…</p>';
+        const quests=document.getElementById('daily-quests-list');if(quests)quests.innerHTML=(u.dailyQuests||[]).map(q=>{const cups=q.rewardType==='cups';return `<article class="rounded-xl border border-slate-700 bg-slate-900/80 p-3"><div class="flex items-center justify-between gap-2"><div class="text-xs font-bold text-white">${escapeDailyText(q.description)}</div><span class="shrink-0 rounded-md px-2 py-1 text-[9px] font-black ${Number(q.difficulty)>=3?'bg-fuchsia-500/20 text-fuchsia-300':Number(q.difficulty)===2?'bg-amber-500/20 text-amber-300':'bg-slate-700 text-slate-300'}">${Number(q.difficulty)>=3?'ÉPICA':Number(q.difficulty)===2?'DIFÍCIL':'NORMAL'}</span></div><div class="h-2 rounded-full bg-slate-800 overflow-hidden my-3"><div class="h-full bg-cyan-400" style="width:${Math.min(100,100*q.progress/q.target)}%"></div></div><div class="flex justify-between text-[10px] text-slate-400"><span>${q.progress}/${q.target}</span><b class="text-amber-300">+${q.reward} ${cups?'🏆 copas':'🪙 monedas'}</b></div>${q.claimed?'<div class="mt-2 text-xs text-emerald-300 font-black">RECLAMADA</div>':q.completed?`<button onclick="claimDailyQuest('${q.id}')" class="mt-2 w-full rounded-lg bg-emerald-500 text-slate-950 py-2 text-xs font-black">RECLAMAR</button>`:'<div class="mt-2 text-[10px] text-slate-500">En progreso</div>'}</article>`;}).join('')||'<p class="text-xs text-slate-400">Cargando misiones…</p>';
       }
       async progress(type,amount=1){if(!sessionManager.authenticated||sessionManager.isGuest||!amount)return;try{const d=await cloudApi('/api/daily/progress',{method:'POST',body:JSON.stringify({type,amount})});if(d.user)sessionManager.applyServerUser(d.user,false);this.render();}catch(e){console.warn('No se pudo actualizar la misión:',e.message);}}
       async claimStreak(){const d=await cloudApi('/api/daily/streak/claim',{method:'POST',body:'{}'});if(d.user)sessionManager.applyServerUser(d.user,false);this.state={...(this.state||{}),streakDaysRemaining:0};this.render();const prize=d.prize||{};let msg=`Día ${d.day}: ${describeWeeklyReward(prize)}.`;if(d.avatarDrop)msg+=` ¡También conseguiste la foto ${PROFILE_AVATAR_BY_ID[d.avatarDrop.id]?.name||d.avatarDrop.id}!`;document.getElementById('daily-last-reward').textContent=msg;alert(msg);}
@@ -1135,7 +1135,25 @@ Guardar
     async function loadDailyState(){return dailySystemManager.checkAndResetQuests();}
     async function claimDailyStreak(){try{await dailySystemManager.claimStreak();}catch(e){alert(e.message||'No se pudo reclamar la racha.');}}
     async function claimDailyQuest(id){try{await dailySystemManager.claimQuestReward(id);}catch(e){alert(e.message||'No se pudo reclamar la misión.');}}
-    function updateQuestProgress(type,amount){dailySystemManager.updateQuestProgress(type,amount);}
+    let questJumpProgressBuffer = 0;
+    let questJumpFlushTimer = null;
+    function updateQuestProgress(type,amount){
+      if(type==='jumps'){
+        questJumpProgressBuffer+=Math.max(0,Number(amount)||0);
+        const batch=Math.floor(questJumpProgressBuffer/5)*5;
+        if(batch){questJumpProgressBuffer-=batch;dailySystemManager.updateQuestProgress('jumps',batch);}
+        if(questJumpProgressBuffer>0&&!questJumpFlushTimer){
+          questJumpFlushTimer=setTimeout(()=>{
+            questJumpFlushTimer=null;
+            const pending=questJumpProgressBuffer;
+            questJumpProgressBuffer=0;
+            if(pending)dailySystemManager.updateQuestProgress('jumps',pending);
+          },2500);
+        }
+        return;
+      }
+      dailySystemManager.updateQuestProgress(type,amount);
+    }
     function simulateNextDay(){dailySystemManager.simulateNextDay();}
     function resetDailyData(){dailySystemManager.resetData();}
     function standardCharacterCount() { return Object.keys(CHARACTERS).length; }
@@ -2558,19 +2576,23 @@ Guardar
         this.vx = Math.max(-maxSpeed, Math.min(maxSpeed, this.vx));
         if (this.blueBallSlowTimer > 0) this.vx *= 0.25; // ralentizado 75% tras un impacto a distancia en forma de bola
         if (this.inputs.jumpPressed) {
+          let performedJump = false;
           if (this.grounded) {
             this.jetpackBurst = 18;
             this.vy = -12.5;
             this.grounded = false;
             this.jumpsLeft = this.stats.maxJumps - 1;
             audio.playJump();
+            performedJump = true;
           } else if (this.jumpsLeft > 0) {
             this.jetpackBurst = 18;
             this.vy = -11.5;
             this.jumpsLeft--;
             audio.playJump();
             createDoubleJumpRing(this.x + this.width / 2, this.y + this.height);
+            performedJump = true;
           }
+          if (performedJump && !this.isAI && !this.isRemote && (this === player1 || this === player2) && typeof updateQuestProgress === 'function') updateQuestProgress('jumps',1);
           this.inputs.jumpPressed = false;
           if (!this.isAI) localInputs.jumpPressed = false;
         }
@@ -7078,8 +7100,21 @@ function applyRoomState(data) {
         ctx.shadowBlur = 0;
       }
     }
+    let questPlaytimeAccumulator = 0;
+    let questPlaytimeLastFrame = 0;
     function gameLoop(timestamp) {
       try {
+        if (gameState === 'PLAYING') {
+          if (questPlaytimeLastFrame > 0) questPlaytimeAccumulator += Math.min(1000, Math.max(0, timestamp - questPlaytimeLastFrame));
+          questPlaytimeLastFrame = timestamp;
+          if (questPlaytimeAccumulator >= 60000) {
+            const wholeMinutes = Math.floor(questPlaytimeAccumulator / 60000);
+            questPlaytimeAccumulator -= wholeMinutes * 60000;
+            if (typeof updateQuestProgress === 'function') updateQuestProgress('minutes', wholeMinutes);
+          }
+        } else {
+          questPlaytimeLastFrame = 0;
+        }
         updateGamepad();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1;
