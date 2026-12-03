@@ -4731,10 +4731,16 @@ function handleRoomData(data, conn) {
     updateRoomPlayersList();
     announceRoom();
   } else if (data.type === 'ROOM_STATE') {
+    // Solo se reenvían estados válidos; el host evita colas grandes en conexiones lentas.
+    if (!Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y))) return;
     applyRoomState(data);
     if (isRoomHost) {
-      roomConns.forEach((c, pid) => {
-        if (c.open && c !== conn) c.send(data);
+      roomConns.forEach(c => {
+        if (!c || !c.open || c === conn) return;
+        const buffered = Number(c.dataChannel?.bufferedAmount || 0);
+        if (buffered > 48 * 1024) return;
+        try { c.send(data); }
+        catch (error) { console.warn('No se pudo retransmitir el estado de sala:', error); }
       });
     }
   } else if (data.type === 'ROOM_START') {
