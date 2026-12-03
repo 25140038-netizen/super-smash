@@ -1002,6 +1002,8 @@ Guardar
           isAdmin: serverUser.isAdmin === true,
           coins: Math.max(0, Number(p.coins) || 0),
           cups: Math.max(0, Number(p.cups) || 0),
+          gems: Math.max(0, Number(p.gems) || 0),
+          wheelNextAt: Math.max(0, Number(p.wheelNextAt) || 0),
           wins: Math.max(0, Number(p.wins) || 0),
           unlockedChars: owned,
           selectedChar: selected,
