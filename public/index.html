@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><meta name="theme-color" content="#030712"><meta name="ssi-build" content="2026-12-04-launch-candidate-v2-auth-race-fix"><meta name="description" content="Super Smash Island: combate, arcade y multijugador."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Super Smash Island"><link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><title>Super Smash Island - Platform Fighter 2D</title>
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><meta name="theme-color" content="#030712"><meta name="ssi-build" content="2026-12-04-launch-candidate-v3-first-run-guide"><meta name="description" content="Super Smash Island: combate, arcade y multijugador."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Super Smash Island"><link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><title>Super Smash Island - Platform Fighter 2D</title>
 <script defer src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -7529,6 +7529,8 @@ function applyRoomState(data) {
         toggleAuthGate(false);
         try { switchTab('home'); }
         catch (navigationError) { console.warn('La sesión inició, pero falló la navegación inicial:', navigationError); }
+        // En la primera entrada de cada navegador mostramos la guía una sola vez.
+        try { window.showLaunchGuideOnce?.(); } catch (guideError) { console.warn('La guía inicial no pudo abrirse:', guideError); }
         showCloudAuthMessage('', false);
       } catch (error) {
         console.error(`Fallo de ${mode} de cuenta:`, error);
@@ -8069,6 +8071,14 @@ document.addEventListener('DOMContentLoaded', function () {
  const modal=document.getElementById('ssi-game-guide');
  const close=()=>{if(!modal)return;modal.classList.add('hidden');modal.setAttribute('aria-hidden','true');};
  window.openGameGuide=()=>{if(!modal)return;modal.classList.remove('hidden');modal.setAttribute('aria-hidden','false');document.getElementById('ssi-guide-done')?.focus();};
+ window.showLaunchGuideOnce=()=>{
+  try{
+   if(localStorage.getItem('ssi_launch_guide_seen_v1')==='1')return;
+   if(typeof window.openGameGuide!=='function'||!modal)return;
+   window.openGameGuide();
+   localStorage.setItem('ssi_launch_guide_seen_v1','1');
+  }catch(error){console.warn('No se pudo guardar el estado de la guía:',error);}
+ };
  window.closeGameGuide=close;
  document.getElementById('ssi-guide-close')?.addEventListener('click',close);
  document.getElementById('ssi-guide-done')?.addEventListener('click',close);
