@@ -805,9 +805,9 @@ app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
     const found = await client.query('SELECT id, username, role FROM ssi_users WHERE id=$1 FOR UPDATE', [targetId]);
     if (!found.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'No se encontró esa cuenta.' }); }
     if (found.rows[0].role === 'admin') { await client.query('ROLLBACK'); return res.status(403).json({ error: 'No se pueden borrar cuentas administradoras desde este panel.' }); }
-    await client.query("DELETE FROM ssi_sessions WHERE sess->>'userId'=$1", [targetId]).catch(() => {});
     await client.query('DELETE FROM ssi_users WHERE id=$1', [targetId]);
     await client.query('COMMIT');
+    await pool.query("DELETE FROM ssi_sessions WHERE sess->>'userId'=$1", [targetId]).catch(() => {});
     await recordAdminAction(req.session.userId, 'delete_player_account', null, { deletedUserId: targetId, username: found.rows[0].username });
     res.json({ ok: true, username: found.rows[0].username });
   } catch (error) {
