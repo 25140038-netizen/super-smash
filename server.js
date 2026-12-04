@@ -642,6 +642,34 @@ app.post('/api/admin/claim', requireAuth, authLimiter, async (req, res) => {
   finally { client.release(); }
 });
 
+const ARCADE_MODE_IDS = ['lava','zero','sudden','bomb','floor','coin','titan','turbo','vampire','boss'];
+const ARCADE_DEFAULTS = Object.fromEntries(ARCADE_MODE_IDS.map(id => [id, ['lava','zero'].includes(id)]));
+app.get('/api/arcade/config', requireAuth, async (req, res) => {
+  try {
+    const result = await pool.query("SELECT setting_value FROM ssi_global_settings WHERE setting_key='arcade_modes'");
+    const stored = result.rows[0]?.setting_value;
+    const config = { ...ARCADE_DEFAULTS };
+    if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+      for (const id of ARCADE_MODE_IDS) if (typeof stored[id] === 'boolean') config[id] = stored[id];
+    }
+    res.json({ config });
+  } catch (error) { jsonError(res, error); }
+});
+app.put('/api/admin/arcade/config', requireAdmin, async (req, res) => {
+  const body = req.body?.config;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return res.status(400).json({ error: 'Configuración de Arcade no válida.' });
+  const config = { ...ARCADE_DEFAULTS };
+  for (const id of ARCADE_MODE_IDS) if (typeof body[id] === 'boolean') config[id] = body[id];
+  try {
+    await pool.query(
+      "INSERT INTO ssi_global_settings (setting_key, setting_value, updated_at) VALUES ('arcade_modes',$1::jsonb,NOW()) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value, updated_at=NOW()",
+      [JSON.stringify(config)]
+    );
+    await recordAdminAction(req.session.userId, 'update_arcade_modes', null, config);
+    res.json({ ok: true, config });
+  } catch (error) { jsonError(res, error); }
+});
+
 app.get('/api/admin/overview', requireAdmin, async (req, res) => {
   try {
     const [users, matches] = await Promise.all([
@@ -1151,6 +1179,11 @@ async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS ssi_admin_logs_created_idx ON ssi_admin_logs(created_at DESC);
+    CREATE TABLE IF NOT EXISTS ssi_global_settings (
+      setting_key VARCHAR(64) PRIMARY KEY,
+      setting_value JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
     CREATE TABLE IF NOT EXISTS ssi_matches (
       id UUID PRIMARY KEY,
       user_id UUID NOT NULL REFERENCES ssi_users(id) ON DELETE CASCADE,
