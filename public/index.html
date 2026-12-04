@@ -1020,19 +1020,32 @@ Guardar
         try { localStorage.removeItem(`ssi_zombie_cups_${String(serverUser.username).toLowerCase()}`); } catch (_) {}
         this.authenticated = true;
         this.isGuest = false;
-        this.isOfflineAccount = false; this.offlineAccountUsername = null;
-        this.setOfflineIndicator(false);
-        try { const cachedProfile={username:this.currentUser.username,profile:this.currentUser,savedAt:Date.now()};localStorage.setItem('ssi_last_account_profile_v1',JSON.stringify(cachedProfile));localStorage.setItem(this.offlineStorageKey(this.currentUser.username),JSON.stringify({...cachedProfile,offline:false})); } catch(_) {}
-        updateUserUI();
-        applyTouchPositions();
-        renderKeybindingsUI();
-        const chk = document.getElementById('chk-force-touch');
-        if (chk) chk.checked = !!this.currentUser.forceTouch;
-        updateAccountView();
-        updateProfileAvatarDisplays();
-        renderShopGrid();
-        updateTouchControls();
+        this.isOfflineAccount = false;
+        this.offlineAccountUsername = null;
+
+        // Cerrar la pantalla de acceso en cuanto la sesión ya es válida.
+        // La interfaz secundaria nunca debe poder bloquear la entrada al juego.
         if (hideGate) toggleAuthGate(false);
+        const safeUi = (label, fn) => {
+          try { fn(); } catch (error) { console.warn('No se pudo actualizar la interfaz (' + label + '):', error); }
+        };
+        safeUi('indicador sin conexión', () => this.setOfflineIndicator(false));
+        try {
+          const cachedProfile = { username: this.currentUser.username, profile: this.currentUser, savedAt: Date.now() };
+          localStorage.setItem('ssi_last_account_profile_v1', JSON.stringify(cachedProfile));
+          localStorage.setItem(this.offlineStorageKey(this.currentUser.username), JSON.stringify({ ...cachedProfile, offline: false }));
+        } catch (_) {}
+        safeUi('usuario', updateUserUI);
+        safeUi('controles táctiles', applyTouchPositions);
+        safeUi('teclas', renderKeybindingsUI);
+        safeUi('preferencias táctiles', () => {
+          const chk = document.getElementById('chk-force-touch');
+          if (chk) chk.checked = !!this.currentUser.forceTouch;
+        });
+        safeUi('cuenta', updateAccountView);
+        safeUi('avatar', updateProfileAvatarDisplays);
+        safeUi('tienda', renderShopGrid);
+        safeUi('controles', updateTouchControls);
         if (!this._syncingOffline) queueMicrotask(() => this.syncOfflineProgress());
         return true;
       }
@@ -7495,7 +7508,11 @@ function applyRoomState(data) {
         if (!applied) throw new Error('El servidor respondió, pero no envió un perfil válido. Revisa los Logs de Render.');
         if (passwordInput) passwordInput.value = '';
         if (usernameInput) usernameInput.value = data.user.username;
-        switchTab('home');
+        // Refuerzo de navegación: aunque falle una actualización visual, el
+        // acceso ya quedó autenticado y la pantalla principal debe mostrarse.
+        toggleAuthGate(false);
+        try { switchTab('home'); }
+        catch (navigationError) { console.warn('La sesión inició, pero falló la navegación inicial:', navigationError); }
         showCloudAuthMessage('', false);
       } catch (error) {
         console.error(`Fallo de ${mode} de cuenta:`, error);
