@@ -7764,7 +7764,7 @@ function applyRoomState(data) {
           if (!handler || handler.__source !== code) {
             // Compilar dentro de esta clausura permite acceder a funciones internas
             // del juego (tienda, accesorios, controles y modales), no solo window.*.
-            handler = eval('(function(event){' + code + '\\n})');
+            handler = eval('(function(event){' + code + '\n})');
             Object.defineProperty(handler, '__source', { value: code });
             inlineHandlerCache.set(button, handler);
           }
