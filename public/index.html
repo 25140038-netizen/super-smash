@@ -7661,7 +7661,7 @@ function applyRoomState(data) {
       window.toggleFullscreen = toggleFullscreen;
     });
     window.addEventListener('load', () => {
-      sessionManager.initProfile().then(() => { if(sessionManager.authenticated && !sessionManager.isGuest) dailySystemManager.checkAndResetQuests(); });
+      Promise.resolve(window.__ssiRestoreSession?.() || sessionManager.initProfile()).then(() => { if(sessionManager.authenticated && !sessionManager.isGuest) dailySystemManager.checkAndResetQuests(); });
       fitResponsiveLayout();
       setupDraggableTouchButtons();
       setupTouchAutoFullscreen();
@@ -7724,6 +7724,19 @@ function applyRoomState(data) {
     };
     window.__ssiMainReady = true;
   </script>
+<script id="ssi-session-restore-bridge">
+(()=>{
+  const manager=()=>window.__ssiSessionManager;
+  window.__ssiRestoreSession=()=>{
+    const m=manager();
+    if(!m||typeof m.initProfile!=='function')return Promise.resolve(null);
+    if(m.__ssiRestorePromise)return m.__ssiRestorePromise;
+    m.__ssiRestorePromise=Promise.resolve().then(()=>m.initProfile()).catch(error=>{console.error('No se pudo restaurar la sesión automáticamente:',error);return null;});
+    return m.__ssiRestorePromise;
+  };
+  window.addEventListener('load',()=>{window.__ssiRestoreSession();},{once:true});
+})();
+</script>
 <script>
     (() => {
       const parseArgs = (raw) => {
@@ -7744,7 +7757,7 @@ function applyRoomState(data) {
       };
       const invokeInline = (button) => {
         const code = button.getAttribute('onclick') || '';
-        const calls = [...code.matchAll(/(?:^|;\s*)([A-Za-z_$][\w$]*)\s*\(([^()]*)\)\s*;?/g)];
+        const calls = [...code.matchAll(/(?:^|;\s*)(?:window\.)?([A-Za-z_$][\w$]*)(?:\?\.)?\s*\(([^()]*)\)\s*;?/g)];
         if (!calls.length) return false;
         let ran = false;
         for (const call of calls) {
@@ -7787,7 +7800,7 @@ function applyRoomState(data) {
         };
         const tab = id.match(/^tab-btn-(home|shop|controls|ranking|daily|account)$/);
         try {
-          if (tab) { window.switchTab?.(tab[1]); handled = true; }
+          if (tab) { if (typeof window.switchTab === 'function') { window.switchTab(tab[1]); handled = true; } else { console.error('La navegación aún no está disponible:', tab[1]); } }
           else if (actions[id]) {
             try { actions[id](); } catch (actionError) {
               console.error('Falló la acción del botón:', id, actionError);
