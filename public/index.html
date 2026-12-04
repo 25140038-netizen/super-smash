@@ -8181,8 +8181,8 @@ pointer-events: none !important;
    try{
     const number=id=>{const el=document.getElementById(id);const n=Number(el.value||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000)throw new Error('Usa cantidades enteras entre 0 y 1,000,000,000.');return n;};
     const result=await api('/api/admin/users/'+encodeURIComponent(target.id)+'/manage',{method:'POST',body:JSON.stringify({cups:number('ssi-admin-give-cups'),coins:number('ssi-admin-give-coins'),gems:number('ssi-admin-give-gems'),wins:number('ssi-admin-give-wins')})});
-    if(result.user)report('Recompensas entregadas a '+result.user.username+'.');
     await loadOverview();
+    const msg=document.getElementById('ssi-admin-player-msg');if(msg)msg.textContent='Recompensas entregadas a '+(result.user?.username||target.username)+'.';
    }catch(e){report(e.message,true);}finally{btn.disabled=false;}
   };
   document.getElementById('ssi-admin-give-avatar').onclick=async()=>{
