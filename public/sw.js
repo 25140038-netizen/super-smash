@@ -1,5 +1,5 @@
 /* Super Smash Island PWA Service Worker */
-const CACHE_VERSION = 'ssi-pwa-v7-launch-guide';
+const CACHE_VERSION = 'ssi-pwa-v8-launch-candidate';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const CORE_FILES = [
