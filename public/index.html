@@ -7755,19 +7755,25 @@ function applyRoomState(data) {
         if (v === 'true') return true; if (v === 'false') return false; if (v === 'null') return null;
         if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v); return undefined;
       };
-      const invokeInline = (button) => {
+      const inlineHandlerCache = new WeakMap();
+      const invokeInline = (button, event) => {
         const code = button.getAttribute('onclick') || '';
-        const calls = [...code.matchAll(/(?:^|;\s*)(?:window\.)?([A-Za-z_$][\w$]*)(?:\?\.)?\s*\(([^()]*)\)\s*;?/g)];
-        if (!calls.length) return false;
-        let ran = false;
-        for (const call of calls) {
-          const fn = window[call[1]];
-          if (typeof fn !== 'function') continue;
-          const args = parseArgs(call[2]);
-          if (args.some(a => a === undefined)) continue;
-          fn.apply(button, args); ran = true;
+        if (!code.trim()) return false;
+        try {
+          let handler = inlineHandlerCache.get(button);
+          if (!handler || handler.__source !== code) {
+            // Compilar dentro de esta clausura permite acceder a funciones internas
+            // del juego (tienda, accesorios, controles y modales), no solo window.*.
+            handler = eval('(function(event){' + code + '\\n})');
+            Object.defineProperty(handler, '__source', { value: code });
+            inlineHandlerCache.set(button, handler);
+          }
+          handler.call(button, event);
+          return true;
+        } catch (error) {
+          console.error('No se pudo ejecutar la acción del botón:', button.id || code, error);
+          return false;
         }
-        return ran;
       };
       document.addEventListener('click', (event) => {
         const button = event.target?.closest?.('button'); if (!button) return;
@@ -7808,7 +7814,7 @@ function applyRoomState(data) {
             }
             handled = true;
           }
-          else if (button.hasAttribute('onclick')) handled = invokeInline(button);
+          else if (button.hasAttribute('onclick')) handled = invokeInline(button, event);
         } catch (error) { console.error('No se pudo ejecutar el botón:', id || button.textContent.trim(), error); }
         if (handled) { event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation(); }
       }, true);
