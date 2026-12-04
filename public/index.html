@@ -3773,6 +3773,46 @@ Guardar
       const pal = BOT_RIVAL_PALETTES[base.id] || { main: BOT_RIVAL_FALLBACK[seed % BOT_RIVAL_FALLBACK.length], sec: '#1e1b4b' };
       return { char: base, main: pal.main, sec: pal.sec };
     }
+    function getComplementarySkinColor(hex) {
+      const raw = String(hex || '#38bdf8').replace('#', '');
+      if (!/^[0-9a-f]{6}$/i.test(raw)) return '#f97316';
+      const r = parseInt(raw.slice(0, 2), 16) / 255;
+      const g = parseInt(raw.slice(2, 4), 16) / 255;
+      const b = parseInt(raw.slice(4, 6), 16) / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const delta = max - min;
+      let h = 0;
+      const l = (max + min) / 2;
+      const sat = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+      if (delta !== 0) {
+        if (max === r) h = 60 * (((g - b) / delta) % 6);
+        else if (max === g) h = 60 * ((b - r) / delta + 2);
+        else h = 60 * ((r - g) / delta + 4);
+      }
+      h = (h + 180 + 360) % 360;
+      const c = (1 - Math.abs(2 * l - 1)) * sat;
+      const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+      const m = l - c / 2;
+      let rgb;
+      if (h < 60) rgb = [c, x, 0];
+      else if (h < 120) rgb = [x, c, 0];
+      else if (h < 180) rgb = [0, c, x];
+      else if (h < 240) rgb = [0, x, c];
+      else if (h < 300) rgb = [x, 0, c];
+      else rgb = [c, 0, x];
+      return '#' + rgb.map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+    }
+    function applyContrastingBotColors(bot, playerSkin) {
+      if (!bot || !playerSkin) return;
+      const main = getComplementarySkinColor(playerSkin.colorMain);
+      const secondary = getComplementarySkinColor(playerSkin.colorSec || playerSkin.colorMain);
+      bot.colorMain = main;
+      bot.colorSec = secondary;
+      if (bot.stats) {
+        bot.stats.colorMain = main;
+        bot.stats.colorSec = secondary;
+      }
+    }
     function applyBotLook(fighter, look) {
       if (!fighter || !look || fighter.isBoss) return fighter;
       const base = look.char || CHARACTERS.warrior;
@@ -6176,6 +6216,7 @@ function leaveRoom(silent = false, notify = true) {
       player1.accessoryIds = getEquippedAccessoryIds();
       player2 = new Fighter(true, selectedDifficulty, 2, botChar);
       { const botLook = getBotLookFor(equippedChar); if (botLook) applyBotLook(player2, botLook); }
+      applyContrastingBotColors(player2, equippedChar);
       document.getElementById('hud-bot-name').innerText = `BOT (${selectedDifficulty === 'normal' ? 'FÁCIL' : selectedDifficulty === 'hard' ? 'NORMAL' : 'PESADILLA'})`;
       document.getElementById('p2-avatar-icon').innerHTML = `<i class="fa-solid ${botChar.icon}"></i>`;
       document.getElementById('hud-difficulty-tag').innerText = selectedDifficulty === 'normal' ? 'FÁCIL' : selectedDifficulty === 'hard' ? 'NORMAL' : 'PESADILLA';
