@@ -1,5 +1,5 @@
 /* Super Smash Island PWA Service Worker */
-const CACHE_VERSION = 'ssi-pwa-v5-cloud-sync';
+const CACHE_VERSION = 'ssi-pwa-v6-install-ux';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const CORE_FILES = [
