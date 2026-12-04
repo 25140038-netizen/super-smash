@@ -4282,43 +4282,39 @@ Guardar
     const bindTouchBtn = (id, onStart, onEnd) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const handleStart = (e) => {
-        if (isEditingTouchMode) return;
-        if (e.type === 'touchstart') {
-          lastTouchTime = Date.now();
-        } else if (e.type === 'mousedown') {
-          if (Date.now() - lastTouchTime < 1000) return;
-        }
-        if (e && e.cancelable) e.preventDefault();
-        audio.init();
-        onStart();
+      let pressed = false;
+      const begin = (e) => {
+        if (isEditingTouchMode || pressed) return;
+        if (e?.cancelable) e.preventDefault();
+        pressed = true;
+        try { audio.init(); } catch (_) {}
+        try { onStart(); } catch (error) { console.warn('Control táctil no pudo iniciar:', id, error); pressed = false; }
       };
-      const handleEnd = (e) => {
-        if (isEditingTouchMode) return;
-        if (e.type === 'touchend' || e.type === 'touchcancel') {
-          lastTouchTime = Date.now();
-        } else if (e.type === 'mouseup' || e.type === 'mouseleave') {
-          if (Date.now() - lastTouchTime < 1000) return;
-        }
-        if (e && e.cancelable) e.preventDefault();
-        onEnd();
+      const end = (e) => {
+        if (!pressed) return;
+        if (e?.cancelable) e.preventDefault();
+        pressed = false;
+        try { onEnd(); } catch (error) { console.warn('Control táctil no pudo liberarse:', id, error); }
       };
-      btn.addEventListener('pointerdown', (e) => {
-        if (isEditingTouchMode) return;
-        if (e.cancelable) e.preventDefault();
-        try { btn.setPointerCapture(e.pointerId); } catch (_) {}
-        audio.init(); onStart();
-      });
-      const pointerRelease=(e)=>{if(e.cancelable)e.preventDefault();onEnd();};
-      btn.addEventListener('pointerup', pointerRelease);
-      btn.addEventListener('pointercancel', pointerRelease);
-      btn.addEventListener('lostpointercapture', pointerRelease);
-      btn.addEventListener('touchstart', handleStart, { passive: false });
-      btn.addEventListener('touchend', handleEnd, { passive: false });
-      btn.addEventListener('touchcancel', handleEnd, { passive: false });
-      btn.addEventListener('mousedown', handleStart);
-      btn.addEventListener('mouseup', handleEnd);
-      btn.addEventListener('mouseleave', handleEnd);
+      if ('PointerEvent' in window) {
+        btn.addEventListener('pointerdown', e => {
+          if (e.button !== undefined && e.button !== 0) return;
+          begin(e);
+          if (pressed) { try { btn.setPointerCapture(e.pointerId); } catch (_) {} }
+        });
+        btn.addEventListener('pointerup', end);
+        btn.addEventListener('pointercancel', end);
+        btn.addEventListener('lostpointercapture', end);
+      } else {
+        btn.addEventListener('touchstart', begin, { passive: false });
+        btn.addEventListener('touchend', end, { passive: false });
+        btn.addEventListener('touchcancel', end, { passive: false });
+        btn.addEventListener('mousedown', begin);
+        btn.addEventListener('mouseup', end);
+        btn.addEventListener('mouseleave', end);
+      }
+      window.addEventListener('blur', end);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) end(); });
     };
     bindTouchBtn('t-btn-left', () => localInputs.left = true, () => localInputs.left = false);
     bindTouchBtn('t-btn-right', () => localInputs.right = true, () => localInputs.right = false);
@@ -4348,7 +4344,7 @@ Guardar
     document.getElementById('btn-pause').addEventListener('click', togglePause);
     document.getElementById('btn-resume').addEventListener('click', togglePause);
     document.getElementById('btn-restart-pause').addEventListener('click', () => restartCurrentMode());
-    document.getElementById('btn-quit').addEventListener('click', returnToMenu);
+    document.getElementById('btn-quit').onclick = (event) => { event?.preventDefault?.(); returnToMenu(); };
 let roomCode = null;
 let isRoomHost = false;
 let roomPlayers = []; // {peerId, name, charId, conn?, fighter?}
@@ -5279,21 +5275,23 @@ function leaveRoom(silent = false, notify = true) {
       }
       else if (data.type === 'PROJECTILE_SPAWN') {
         const owner = isHost ? player2 : player1;
-        projectiles.push({
-          type: data.pType || 'ball',
-          x: data.x,
-          y: data.y,
-          w: data.w || 20,
-          h: data.h || 20,
-          vx: data.vx,
-          vy: data.vy,
-          owner: owner,
-          damage: data.damage,
-          knockbackBase: data.knockbackBase,
-          knockbackScaling: data.knockbackScaling,
-          life: data.life,
-          color: data.color
-        });
+        const px = Number(data.x), py = Number(data.y), vx = Number(data.vx), vy = Number(data.vy);
+        if (owner && Number.isFinite(px) && Number.isFinite(py) && Number.isFinite(vx) && Number.isFinite(vy)) {
+          projectiles.push({
+            type: data.pType || 'ball',
+            x: px, y: py,
+            w: Math.max(1, Math.min(160, Number(data.w) || 20)),
+            h: Math.max(1, Math.min(160, Number(data.h) || 20)),
+            vx, vy, owner,
+            damage: Math.max(0, Number(data.damage) || 0),
+            knockbackBase: Math.max(0, Number(data.knockbackBase) || 0),
+            knockbackScaling: Math.max(0, Number(data.knockbackScaling) || 0),
+            life: Math.max(1, Math.min(600, Number(data.life) || 80)),
+            color: typeof data.color === 'string' ? data.color : '#60a5fa',
+            freezeFrames: Math.max(1, Math.min(600, Number(data.freezeFrames) || 120)),
+            networkVisualOnly: true
+          });
+        }
       }
       else if (data.type === 'ABILITY_ZONE_SPAWN' && data.zone) {
         const owner = isHost ? player2 : player1;
@@ -6116,32 +6114,49 @@ function leaveRoom(silent = false, notify = true) {
       refreshAccountCounters();
     }
     function returnToMenu() {
+      // Salida de emergencia: limpiar red, overlays y controles aunque una conexión falle.
       try { releaseBattleButtons(); } catch (_) {}
-      if (isRoomMatch || roomCode) leaveRoom(true);
-  if (inQueue) { try { cancelMultiplayerQueue(); } catch (_) {} }
-  if (mpConn || mpPeer) { try { if (mpConn) mpConn.close(); } catch (_) {} try { if (mpPeer) mpPeer.destroy(); } catch (_) {} mpConn = null; mpPeer = null; }
-  roomGameStarted = false; roomPlayers = [];
-  isRoomMatch = false;
-  window.roomFighters = [];
-      stopBattleIntro();
-      if (isOnlineMatch || inQueue) cancelMultiplayerQueue();
+      try { localInputs.left=localInputs.right=localInputs.jump=localInputs.jumpPressed=false; localInputs.shield=localInputs.attackLight=localInputs.attackHeavy=localInputs.attackSpecial=false; } catch (_) {}
+      try { stopBattleIntro(); } catch (_) {}
+      try {
+        if (isRoomMatch || roomCode || roomMqtt || roomConns.size) leaveRoom(true, true);
+      } catch (error) { console.warn('Limpieza de sala incompleta:', error); }
+      try { if (inQueue) cancelMultiplayerQueue(); } catch (_) {}
+      try {
+        if (mpConn) {
+          try { if (mpConn.open) mpConn.send({ type: 'PLAYER_QUIT' }); } catch (_) {}
+          try { mpConn.close(); } catch (_) {}
+        }
+        mpConn = null;
+        if (mpPeer) { try { mpPeer.destroy(); } catch (_) {} }
+        mpPeer = null;
+      } catch (error) { console.warn('Limpieza P2P incompleta:', error); }
+      try {
+        if (mpMqttClient) { mpMqttClient.end(true); mpMqttClient = null; }
+        if (mpOfferTimer) { clearTimeout(mpOfferTimer); mpOfferTimer = null; }
+        if (mpHandshakeStartTimer) { clearTimeout(mpHandshakeStartTimer); mpHandshakeStartTimer = null; }
+        if (queueTimeout) { clearInterval(queueTimeout); queueTimeout = null; }
+        if (queueStatusTimeout) { clearTimeout(queueStatusTimeout); queueStatusTimeout = null; }
+      } catch (_) {}
       cloudMatchGeneration++; cloudMatchPromise = Promise.resolve(null);
+      roomGameStarted = false; roomMatchEnded = false; roomPlayers = [];
       isZombieMode = false; zombies = []; setZombieHud(false);
       isOnlineMatch = false; isRoomMatch = false; inQueue = false;
-      player2 = null; window.roomFighters = [];
-      player1 = null;
+      isRoomHost = false; roomCode = null; myPeerId = null;
+      player1 = null; player2 = null; window.roomFighters = [];
+      try { projectiles.length = 0; abilityZones.length = 0; particles.length = 0; } catch (_) {}
+      try { arcadeState = null; arcadeResetModifiers?.(); } catch (_) {}
       gameState = 'MENU';
       document.body.classList.remove('arcade-zone-active','battle-active');
-      arcadeState = null; arcadeResetModifiers?.();
-      document.getElementById('view-arcade')?.classList.add('hidden');
-      document.getElementById('view-shop')?.classList.add('hidden');
-      document.getElementById('view-home').classList.remove('hidden');
-      document.getElementById('pause-menu').classList.add('hidden');
-      document.getElementById('game-over-menu').classList.add('hidden');
-      document.getElementById('hud-overlay').classList.add('hidden');
-      updateUserUI();
-      updateTouchControls();
-      updateNavbarState();
+      ['view-arcade','view-shop','view-controls','view-ranking','view-account','pause-menu','game-over-menu','hud-overlay',
+       'room-modal','join-room-modal','multiplayer-options-modal','multiplayer-modal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.classList.add('hidden'); if (id.endsWith('-modal')) el.style.display = ''; }
+      });
+      const home = document.getElementById('view-home');
+      if (home) home.classList.remove('hidden');
+      try { updateUserUI(); } catch (error) { console.warn('No se pudo refrescar el menú:', error); }
+      try { updateTouchControls(); updateNavbarState(); } catch (_) {}
     }
     function handleGameOver(winner) {
       if (gameState === 'GAMEOVER') return;
