@@ -4338,6 +4338,9 @@ Guardar
     let player1 = null;
     let player2 = null;
     let gameState = 'MENU';
+    // Estado de partidas en la nube disponible antes de iniciar cualquier modo.
+    let cloudMatchPromise = Promise.resolve(null);
+    let cloudMatchGeneration = 0;
     let matchStartTime = 0;
     let selectedDifficulty = 'normal';
     // Identificador estable del último modo iniciado; evita que banderas antiguas
@@ -7141,9 +7144,11 @@ function applyRoomState(data) {
       {id:'boss',name:'Supervivencia de Jefes',sub:'Boss Rush',icon:'fa-dragon',desc:'Derrota jefes consecutivos.'}
     ];
     function arcadeDefaultConfig(){return Object.fromEntries(ARCADE_MODES.map(m=>[m.id,['lava','zero'].includes(m.id)]));}
+    // Inicializar antes de cualquier función que pueda consultar la configuración.
+    let arcadeConfig=arcadeDefaultConfig();
     function arcadeReadConfig(){return {...arcadeDefaultConfig(),...(arcadeConfig||{})};}
     async function arcadeLoadCloudConfig(){try{const data=await cloudApi('/api/arcade/config');if(data?.config&&typeof data.config==='object'){if(!data.configured&&arcadeIsAdmin()){let legacy=null;try{legacy=JSON.parse(localStorage.getItem(ARCADE_KEY)||'null');}catch(_){}if(legacy&&typeof legacy==='object'&&!Array.isArray(legacy)){const migrated={...arcadeDefaultConfig()};for(const m of ARCADE_MODES)if(typeof legacy[m.id]==='boolean')migrated[m.id]=legacy[m.id];const saved=await cloudApi('/api/admin/arcade/config',{method:'PUT',body:JSON.stringify({config:migrated})});arcadeConfig={...arcadeDefaultConfig(),...(saved.config||migrated)};}else arcadeConfig={...arcadeDefaultConfig(),...data.config};}else arcadeConfig={...arcadeDefaultConfig(),...data.config};try{localStorage.setItem(ARCADE_KEY,JSON.stringify(arcadeConfig));}catch(_){}renderArcadeModes();return true;}return false;}catch(error){console.warn('No se pudo cargar la configuración global de Arcade:',error);return false;}}
-    let arcadeConfig=arcadeDefaultConfig(), arcadeState=null, arcadeLastFrame=0, arcadeOriginalPlatforms=platforms.map(p=>({...p}));
+    let arcadeState=null, arcadeLastFrame=0, arcadeOriginalPlatforms=platforms.map(p=>({...p}));
     function arcadeIsAdmin(){return sessionManager.currentUser?.isAdmin===true;}
     window.openArcadeView=function(){
       if(gameState==='PLAYING'||gameState==='INTRO'||gameState==='ARCADE'||gameState==='ARCADE_PAUSED') return;
@@ -7481,8 +7486,7 @@ function applyRoomState(data) {
         requestAnimationFrame(gameLoop);
       }
     }
-    let cloudMatchPromise = Promise.resolve(null);
-    let cloudMatchGeneration = 0;
+
     async function cloudApi(path, options = {}) {
       let response;
       const apiBase=String(window.SSI_API_BASE_URL||'').replace(/\/$/,'');
