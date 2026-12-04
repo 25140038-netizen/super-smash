@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><meta name="theme-color" content="#030712"><meta name="ssi-build" content="2026-12-04-launch-candidate-v3-first-run-guide"><meta name="description" content="Super Smash Island: combate, arcade y multijugador."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Super Smash Island"><link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><title>Super Smash Island - Platform Fighter 2D</title>
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><meta name="theme-color" content="#030712"><meta name="ssi-build" content="2026-12-04-auth-access-recovery-v1"><meta name="description" content="Super Smash Island: combate, arcade y multijugador."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Super Smash Island"><link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><title>Super Smash Island - Platform Fighter 2D</title>
 <script defer src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -989,12 +989,44 @@ Guardar
         updateAccountView(); updateProfileAvatarDisplays(); renderShopGrid(); updateTouchControls();
       }
       startGuestMode() {
+        // El acceso de invitado nunca debe depender de que la tienda, el HUD,
+        // los controles o cualquier otro panel secundario se actualice bien.
         let profile = null;
-        try { const raw = localStorage.getItem('ssi_guest_profile_v1'); if (raw) profile = JSON.parse(raw)?.profile || null; } catch (_) {}
-        this.currentUser = this.normalizeLocalProfile(profile || { coins: 0, cups: 0, wins: 0, unlockedChars: ['warrior'], selectedChar: 'warrior' }, 'Invitado');
-        this.authenticated = true; this.isGuest = true; this.isOfflineAccount = false; this.offlineAccountUsername = null;
-        this.persistGuestProfile(); this.refreshProfileUI(); toggleAuthGate(false);
-        switchTab('home');
+        try {
+          const raw = localStorage.getItem('ssi_guest_profile_v1');
+          if (raw) profile = JSON.parse(raw)?.profile || null;
+        } catch (error) {
+          console.warn('No se pudo leer el perfil invitado; se creará uno nuevo:', error);
+        }
+        try {
+          this.currentUser = this.normalizeLocalProfile(
+            profile || { coins: 0, cups: 0, wins: 0, unlockedChars: ['warrior'], selectedChar: 'warrior' },
+            'Invitado'
+          );
+          this.authenticated = true;
+          this.isGuest = true;
+          this.isOfflineAccount = false;
+          this.offlineAccountUsername = null;
+          // Quitar el bloqueo visual primero: la interfaz auxiliar no puede
+          // impedir que el jugador entre como invitado.
+          toggleAuthGate(false);
+          try { this.persistGuestProfile(); } catch (error) { console.warn('No se pudo guardar el perfil invitado:', error); }
+          try { this.refreshProfileUI(); } catch (error) { console.warn('El perfil invitado entró, pero falló una actualización visual:', error); }
+          try { switchTab('home'); } catch (error) { console.warn('No se pudo abrir el menú principal:', error); }
+          return true;
+        } catch (error) {
+          console.error('No se pudo iniciar el modo invitado:', error);
+          // Fallback mínimo: permitir jugar aunque el guardado local o un panel
+          // secundario tenga problemas.
+          this.currentUser = { username: 'Invitado', coins: 0, cups: 0, wins: 0, unlockedChars: ['warrior'], selectedChar: 'warrior' };
+          this.authenticated = true;
+          this.isGuest = true;
+          this.isOfflineAccount = false;
+          this.offlineAccountUsername = null;
+          try { toggleAuthGate(false); } catch (_) {}
+          try { switchTab('home'); } catch (_) {}
+          return true;
+        }
       }
       persistGuestProfile() {
         if (!this.isGuest || !this.currentUser) return;
@@ -7561,7 +7593,13 @@ function applyRoomState(data) {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (button.id === 'cloud-auth-switch') toggleCloudAuthMode();
-      else sessionManager.startGuestMode();
+      else {
+        try { sessionManager.startGuestMode(); }
+        catch (error) {
+          console.error('Falló el acceso como invitado:', error);
+          try { showCloudAuthMessage('No se pudo abrir el modo invitado. Recarga la página e inténtalo otra vez.', true); } catch (_) {}
+        }
+      }
     }, true);
     async function logoutCloudAccount() {
       try { await cloudApi('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) }); }
