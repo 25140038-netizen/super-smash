@@ -652,7 +652,7 @@ app.get('/api/arcade/config', requireAuth, async (req, res) => {
     if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
       for (const id of ARCADE_MODE_IDS) if (typeof stored[id] === 'boolean') config[id] = stored[id];
     }
-    res.json({ config });
+    res.json({ config, configured: result.rowCount > 0 });
   } catch (error) { jsonError(res, error); }
 });
 app.put('/api/admin/arcade/config', requireAdmin, async (req, res) => {
