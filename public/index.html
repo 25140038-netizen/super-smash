@@ -8093,6 +8093,7 @@ pointer-events: none !important;
 (function(){
  const overlay=document.getElementById('ssi-admin-overlay'), content=document.getElementById('ssi-admin-content');
  let adminUsers=[];
+ let selectedAdminUserId=null;
  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
  function show(){overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');}
  window.closeSSIAdmin=function(){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');};
@@ -8108,11 +8109,104 @@ pointer-events: none !important;
    }else{content.innerHTML='<p class="text-slate-300">Esta cuenta no es administradora y el espacio de administrador ya fue asignado o falta configurar la clave privada en Render.</p>';}
   }catch(e){content.innerHTML='<p class="text-rose-300">'+esc(e.message)+'</p>';}
  };
- async function claimAdmin(){const key=document.getElementById('ssi-admin-setup-key')?.value||'';const msg=document.getElementById('ssi-admin-msg');const btn=document.getElementById('ssi-admin-claim');if(btn)btn.disabled=true;try{await api('/api/admin/claim',{method:'POST',body:JSON.stringify({setupKey:key})});sessionManager.currentUser.isAdmin=true;await loadOverview();}catch(e){if(msg)msg.textContent=e.message;}finally{if(btn)btn.disabled=false;}}
- async function loadOverview(){content.innerHTML='<p class="text-slate-300">Cargando cuentas...</p>';try{const data=await api('/api/admin/overview');adminUsers=data.users||[];content.innerHTML=`<div class="grid grid-cols-3 gap-2"><div class="bg-slate-900 rounded-xl p-3"><small class="text-slate-400">Cuentas (máx. 100)</small><div class="text-2xl font-black text-cyan-300">${data.stats.users}</div></div><div class="bg-slate-900 rounded-xl p-3"><small class="text-slate-400">Partidas</small><div class="text-2xl font-black text-amber-300">${data.stats.matches}</div></div><div class="bg-slate-900 rounded-xl p-3"><small class="text-slate-400">Sin terminar</small><div class="text-2xl font-black text-rose-300">${data.stats.unfinishedMatches}</div></div></div><div class="flex items-center justify-between"><h3 class="text-xl font-bold text-white">Cuentas registradas</h3><button id="ssi-admin-refresh" class="rounded-lg bg-slate-700 px-3 py-2 text-sm">Actualizar</button></div><p class="text-xs text-slate-400">Puedes añadir monedas o desbloquear personajes. Las acciones se verifican en el servidor y quedan registradas.</p><button id="ssi-admin-unlock-self" class="w-full rounded-xl border border-emerald-400/40 bg-emerald-600/20 px-4 py-3 text-sm font-black text-emerald-200 hover:bg-emerald-600/30"><i class="fa-solid fa-unlock-keyhole mr-2"></i>DESBLOQUEAR TODA MI TIENDA GRATIS</button><div class="rounded-xl border border-slate-700 overflow-hidden">${adminUsers.map(u=>`<div class="ssi-admin-row"><div><strong class="text-white">${esc(u.username)}</strong> ${u.isAdmin?'<span class="text-xs text-amber-300">ADMIN</span>':''}<div class="text-xs text-slate-400">${Number(u.coins).toLocaleString('es-MX')} monedas · ${u.characters} personajes</div></div><button data-coins="${esc(u.id)}" class="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white">+1,000 monedas</button><button data-unlock="${esc(u.id)}" class="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">Desbloquear todo</button></div>`).join('')||'<p class="p-4 text-slate-400">No hay cuentas.</p>'}</div><p id="ssi-admin-action-msg" class="text-sm text-emerald-300" role="status"></p>`;
- document.getElementById('ssi-admin-refresh').onclick=loadOverview;document.getElementById('ssi-admin-unlock-self').onclick=async()=>{const b=document.getElementById('ssi-admin-unlock-self');if(b)b.disabled=true;try{await window.adminUnlockOwnShop();await loadOverview();const msg=document.getElementById('ssi-admin-action-msg');if(msg)msg.textContent='Tu tienda quedó desbloqueada gratis y guardada en la nube.';}catch(e){const msg=document.getElementById('ssi-admin-action-msg');if(msg)msg.textContent=e.message;}finally{if(b)b.disabled=false;}};content.querySelectorAll('[data-coins]').forEach(b=>b.onclick=()=>adminAction(b.dataset.coins,'coins'));content.querySelectorAll('[data-unlock]').forEach(b=>b.onclick=()=>adminAction(b.dataset.unlock,'unlock'));
- }catch(e){content.innerHTML='<p class="text-rose-300">'+esc(e.message)+'</p>';}}
- async function adminAction(id,kind){try{let message='';if(kind==='coins'){await api(`/api/admin/users/${encodeURIComponent(id)}/coins`,{method:'POST',body:JSON.stringify({amount:1000})});message='Se añadieron 1,000 monedas.';}else{if(!confirm('¿Desbloquear todos los personajes de esta cuenta?'))return;await api(`/api/admin/users/${encodeURIComponent(id)}/unlock-all`,{method:'POST',body:JSON.stringify({})});message='Todos los personajes desbloqueados.';}await loadOverview();const msg=document.getElementById('ssi-admin-action-msg');if(msg)msg.textContent=message;}catch(e){const msg=document.getElementById('ssi-admin-action-msg');if(msg)msg.textContent=e.message;}}
+ async function claimAdmin(){const key=document.getElementById('ssi-admin-setup-key')?.value||'';const msg=document.getElementById('ssi-admin-msg');const btn=document.getElementById('ssi-admin-claim');if(btn)btn.disabled=true;try{await api('/api/admin/claim',{method:'POST',body:JSON.stringify({setupKey:key})});sessionManager.currentUser.isAdmin=true;await loadOverview();}catch(e){if(msg)msg.textContent=e.message;}finall
+ async function loadOverview(){
+  content.innerHTML='<p class="text-slate-300">Cargando cuentas...</p>';
+  try{
+   const data=await api('/api/admin/overview');
+   adminUsers=data.users||[];
+   const selected=adminUsers.find(u=>u.id===selectedAdminUserId);
+   if(!selected)selectedAdminUserId=null;
+   content.innerHTML=`<div class="grid grid-cols-3 gap-2">
+    <div class="bg-slate-900 rounded-xl p-3"><small class="text-slate-400">Cuentas (máx. 100)</small><div class="text-2xl font-black text-cyan-300">${data.stats.users}</div></div>
+    <div class="bg-slate-900 rounded-xl p-3"><small class="text-slate-400">Partidas</small><div class="text-2xl font-black text-amber-300">${data.stats.matches}</div></div>
+    <div class="bg-slate-900 rounded-xl p-3"><small class="text-slate-400">Sin terminar</small><div class="text-2xl font-black text-rose-300">${data.stats.unfinishedMatches}</div></div>
+   </div>
+   <div class="flex items-center justify-between gap-2"><h3 class="text-xl font-bold text-white">Cuentas registradas</h3><button id="ssi-admin-refresh" class="rounded-lg bg-slate-700 px-3 py-2 text-sm">Actualizar</button></div>
+   <p class="text-xs text-slate-400">Selecciona un jugador para administrar sus recompensas, fotos de perfil, desbloqueos y cuenta.</p>
+   <button id="ssi-admin-unlock-self" class="w-full rounded-xl border border-emerald-400/40 bg-emerald-600/20 px-4 py-3 text-sm font-black text-emerald-200 hover:bg-emerald-600/30"><i class="fa-solid fa-unlock-keyhole mr-2"></i>DESBLOQUEAR TODO MI CONTENIDO GRATIS</button>
+   <div class="rounded-xl border border-slate-700 overflow-hidden">${adminUsers.map(u=>`<div class="ssi-admin-row">
+    <div><strong class="text-white">${esc(u.username)}</strong> ${u.isAdmin?'<span class="text-xs text-amber-300">ADMIN</span>':''}
+     <div class="text-xs text-slate-400">${Number(u.coins).toLocaleString('es-MX')} monedas · ${Number(u.cups||0).toLocaleString('es-MX')} copas · ${Number(u.gems||0).toLocaleString('es-MX')} gemas</div>
+     <div class="text-[11px] text-slate-500">${u.characters} personajes · ${Number(u.wins||0)} victorias</div>
+    </div>
+    <button data-manage="${esc(u.id)}" class="rounded-lg bg-cyan-700 hover:bg-cyan-600 px-3 py-2 text-xs font-bold text-white">Gestionar</button>
+   </div>`).join('')||'<p class="p-4 text-slate-400">No hay cuentas.</p>'}</div>
+   <div id="ssi-admin-player-detail"></div>
+   <p id="ssi-admin-action-msg" class="text-sm text-emerald-300" role="status"></p>`;
+   document.getElementById('ssi-admin-refresh').onclick=loadOverview;
+   document.getElementById('ssi-admin-unlock-self').onclick=async()=>{
+    const b=document.getElementById('ssi-admin-unlock-self');if(b)b.disabled=true;
+    try{await window.adminUnlockOwnShop();await loadOverview();const msg=document.getElementById('ssi-admin-action-msg');if(msg)msg.textContent='Todo el contenido de la tienda y las funciones de perfil quedó desbloqueado para tu cuenta de administrador.';}
+    catch(e){const msg=document.getElementById('ssi-admin-action-msg');if(msg)msg.textContent=e.message;}
+    finally{if(b)b.disabled=false;}
+   };
+   content.querySelectorAll('[data-manage]').forEach(b=>b.onclick=()=>{selectedAdminUserId=b.dataset.manage;renderPlayerDetail();});
+   if(selectedAdminUserId)renderPlayerDetail();
+  }catch(e){content.innerHTML='<p class="text-rose-300">'+esc(e.message)+'</p>';}
+ }
+ function renderPlayerDetail(){
+  const target=adminUsers.find(u=>u.id===selectedAdminUserId);
+  const host=document.getElementById('ssi-admin-player-detail');
+  if(!host||!target)return;
+  const avatarNames={fox:'Zorro',wolf:'Lobo',dragon:'Dragón',tiger:'Tigre',robot:'Robot',ghost:'Fantasma',crown:'Corona',alien:'Alien',skull:'Calavera',phoenix:'Fénix',shark:'Tiburón',unicorn:'Unicornio'};
+  host.innerHTML=`<section class="mt-3 rounded-2xl border border-cyan-500/40 bg-slate-900 p-4 space-y-3">
+   <div class="flex items-center justify-between gap-2"><div><p class="text-[10px] tracking-widest font-black text-cyan-300">GESTIÓN DE JUGADOR</p><h3 class="text-xl font-black text-white">${esc(target.username)}</h3></div><button id="ssi-admin-close-player" class="rounded-lg bg-slate-800 px-3 py-2 text-xs text-white">Cerrar</button></div>
+   <div class="grid grid-cols-3 gap-2 text-center text-xs">
+    <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Copas</span><strong class="block text-amber-300">${Number(target.cups||0).toLocaleString('es-MX')}</strong></div>
+    <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Monedas</span><strong class="block text-yellow-300">${Number(target.coins||0).toLocaleString('es-MX')}</strong></div>
+    <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Gemas</span><strong class="block text-fuchsia-300">${Number(target.gems||0).toLocaleString('es-MX')}</strong></div>
+   </div>
+   <p class="text-sm font-bold text-white">Dar recompensas</p>
+   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <label class="text-xs text-slate-300">Copas<input id="ssi-admin-give-cups" type="number" min="0" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
+    <label class="text-xs text-slate-300">Monedas<input id="ssi-admin-give-coins" type="number" min="0" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
+    <label class="text-xs text-slate-300">Gemas<input id="ssi-admin-give-gems" type="number" min="0" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
+    <label class="text-xs text-slate-300">Victorias<input id="ssi-admin-give-wins" type="number" min="0" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
+   </div>
+   <button id="ssi-admin-apply-rewards" class="w-full rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-3 font-black text-white">ENTREGAR RECOMPENSAS</button>
+   <div class="border-t border-slate-700 pt-3 space-y-2">
+    <p class="text-sm font-bold text-white">Regalar foto de perfil</p>
+    <div class="flex gap-2"><select id="ssi-admin-avatar" class="min-w-0 flex-1 rounded-lg bg-slate-950 border border-slate-700 p-2 text-white">${Object.entries(avatarNames).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')}</select><button id="ssi-admin-give-avatar" class="rounded-lg bg-violet-700 hover:bg-violet-600 px-3 py-2 text-xs font-black text-white">REGALAR</button></div>
+    <p class="text-[11px] text-slate-400">La foto se desbloquea y se equipa automáticamente en su perfil.</p>
+   </div>
+   <button id="ssi-admin-unlock-player" class="w-full rounded-xl bg-emerald-700 hover:bg-emerald-600 px-4 py-3 font-black text-white">DESBLOQUEAR TODO: personajes, accesorios, mapas y fotos</button>
+   ${target.isAdmin?'<p class="text-xs text-amber-300">Las cuentas administradoras están protegidas contra eliminación desde este panel.</p>':'<button id="ssi-admin-delete-player" class="w-full rounded-xl border border-rose-500/60 bg-rose-950/50 hover:bg-rose-900 px-4 py-3 font-black text-rose-200">ELIMINAR CUENTA DE JUGADOR</button>'}
+   <p id="ssi-admin-player-msg" class="text-sm text-emerald-300" role="status"></p>
+  </section>`;
+  document.getElementById('ssi-admin-close-player').onclick=()=>{selectedAdminUserId=null;host.innerHTML='';};
+  const report=(message,isError=false)=>{const el=document.getElementById('ssi-admin-player-msg');if(el){el.textContent=message;el.className='text-sm '+(isError?'text-rose-300':'text-emerald-300');}};
+  document.getElementById('ssi-admin-apply-rewards').onclick=async()=>{
+   const btn=document.getElementById('ssi-admin-apply-rewards');btn.disabled=true;
+   try{
+    const number=id=>{const el=document.getElementById(id);const n=Number(el.value||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000)throw new Error('Usa cantidades enteras entre 0 y 1,000,000,000.');return n;};
+    const result=await api('/api/admin/users/'+encodeURIComponent(target.id)+'/manage',{method:'POST',body:JSON.stringify({cups:number('ssi-admin-give-cups'),coins:number('ssi-admin-give-coins'),gems:number('ssi-admin-give-gems'),wins:number('ssi-admin-give-wins')})});
+    if(result.user)report('Recompensas entregadas a '+result.user.username+'.');
+    await loadOverview();
+   }catch(e){report(e.message,true);}finally{btn.disabled=false;}
+  };
+  document.getElementById('ssi-admin-give-avatar').onclick=async()=>{
+   const btn=document.getElementById('ssi-admin-give-avatar');btn.disabled=true;
+   try{const avatarId=document.getElementById('ssi-admin-avatar').value;await api('/api/admin/users/'+encodeURIComponent(target.id)+'/manage',{method:'POST',body:JSON.stringify({avatarId})});await loadOverview();const el=document.getElementById('ssi-admin-player-msg');if(el)el.textContent='Foto de perfil regalada y equipada.';}
+   catch(e){report(e.message,true);}finally{btn.disabled=false;}
+  };
+  document.getElementById('ssi-admin-unlock-player').onclick=async()=>{
+   if(!confirm('¿Desbloquear todo el contenido de '+target.username+'?'))return;
+   const btn=document.getElementById('ssi-admin-unlock-player');btn.disabled=true;
+   try{await api('/api/admin/users/'+encodeURIComponent(target.id)+'/manage',{method:'POST',body:JSON.stringify({unlockAll:true})});await loadOverview();const el=document.getElementById('ssi-admin-player-msg');if(el)el.textContent='Todo el contenido quedó desbloqueado.';}
+   catch(e){report(e.message,true);}finally{btn.disabled=false;}
+  };
+  const deleteButton=document.getElementById('ssi-admin-delete-player');
+  if(deleteButton)deleteButton.onclick=async()=>{
+   if(!confirm('¿Seguro que quieres borrar la cuenta de '+target.username+'? Se eliminarán también sus datos de partidas.'))return;
+   const typed=prompt('Para confirmar, escribe exactamente el nombre: '+target.username);
+   if(typed!==target.username){report('El nombre no coincide. No se borró nada.',true);return;}
+   deleteButton.disabled=true;
+   try{await api('/api/admin/users/'+encodeURIComponent(target.id),{method:'DELETE'});selectedAdminUserId=null;await loadOverview();const msg=document.getElementById('ssi-admin-action-msg');if(msg)msg.textContent='La cuenta '+target.username+' fue eliminada.';}
+   catch(e){report(e.message,true);}finally{deleteButton.disabled=false;}
+  };
+ }
+g)msg.textContent=e.message;}}
  document.addEventListener('keydown',e=>{if(e.altKey&&e.shiftKey&&e.key.toLowerCase()==='a'){e.preventDefault();window.openSSIAdmin();}if(e.key==='Escape'&&overlay.classList.contains('open'))window.closeSSIAdmin();});
  const logo=document.querySelector('#top-navbar > div:first-child');let taps=0,timer=null;if(logo){logo.addEventListener('click',()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1400);if(taps>=5){taps=0;window.openSSIAdmin();}});}
 })();
