@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><meta name="theme-color" content="#030712"><meta name="ssi-build" content="2026-12-04-auth-access-recovery-v1"><meta name="description" content="Super Smash Island: combate, arcade y multijugador."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Super Smash Island"><link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><title>Super Smash Island - Platform Fighter 2D</title>
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><meta name="theme-color" content="#030712"><meta name="ssi-build" content="2026-12-04-auth-recovery-bridge-v2"><meta name="description" content="Super Smash Island: combate, arcade y multijugador."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Super Smash Island"><link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><title>Super Smash Island - Platform Fighter 2D</title>
 <script defer src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -1169,6 +1169,13 @@ Guardar
       }
     }
     const sessionManager = new UserProfileManager();
+    // Puente global temprano para que la autenticación siga disponible aunque
+    // falle una inicialización visual posterior del juego.
+    window.__ssiSessionManager = sessionManager;
+    window.startGuestMode = () => sessionManager.startGuestMode();
+    window.__ssiSubmitCloudAuth = submitCloudAuth;
+    window.__ssiToggleCloudAuthMode = toggleCloudAuthMode;
+
     window.addEventListener('online',()=>{
       if(sessionManager.isOfflineAccount){showCloudAuthMessage('Volvió internet. Sincronizando tus copas, monedas y compras pendientes…',false);sessionManager.syncOfflineProgress();}
     });
@@ -7856,6 +7863,48 @@ pointer-events: none !important;
 }
 </style>
 <style>#battle-intro-overlay,#game-over-menu,#pause-menu,.battle-intro-overlay{overscroll-behavior:contain;}</style><div id="cloud-auth-overlay" role="dialog" aria-modal="true" aria-labelledby="cloud-auth-title"><div class="glass-panel rounded-3xl border border-cyan-400/30 shadow-2xl w-full max-w-md p-6 md:p-8"><div class="flex justify-center mb-4"><div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500 to-violet-600 flex items-center justify-center text-white text-3xl shadow-lg"><i class="fa-solid fa-cloud-bolt"></i></div></div><p class="text-center text-xs font-black tracking-[.3em] text-cyan-300 mb-2">SUPER SMASH ISLAND</p><h1 id="cloud-auth-title" class="text-center text-4xl font-black font-teko text-white mb-2">INICIAR SESIÓN</h1><p class="text-center text-sm text-slate-300 mb-5">Con cuenta, tu progreso viaja entre dispositivos. Como invitado, se guarda solo en este navegador.</p><form id="cloud-auth-form" data-mode="login" novalidate class="space-y-3"><label for="cloud-auth-username" class="block text-xs font-bold uppercase tracking-wide text-slate-300">Nombre de cuenta único</label><input id="cloud-auth-username" name="username" type="text" minlength="3" maxlength="16" pattern="[A-Za-z0-9_-]{3,16}" autocomplete="username" required placeholder="Ej. Maxi_Craft" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 outline-none px-4 py-3 text-white" /><p class="text-[11px] text-slate-400">De 3 a 16 caracteres: letras, números, guion o guion bajo. No se distinguen mayúsculas y minúsculas.</p><label for="cloud-auth-password" class="block text-xs font-bold uppercase tracking-wide text-slate-300 pt-1">Contraseña</label><input id="cloud-auth-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="current-password" required placeholder="Mínimo 8 caracteres" class="w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-cyan-400 outline-none px-4 py-3 text-white" /><button id="cloud-auth-submit" type="submit" class="btn-action w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 font-black uppercase tracking-wide text-white">Entrar al juego</button></form><button id="cloud-guest-button" type="button" onclick="startGuestMode()" class="w-full mt-3 rounded-xl border border-emerald-700 bg-emerald-950/60 hover:bg-emerald-900 text-emerald-200 font-bold text-sm py-3">Jugar como invitado (guardar en este dispositivo)</button><button id="cloud-auth-switch" type="button" class="w-full mt-3 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-cyan-200 font-bold text-sm py-3">Crear cuenta nueva</button><p id="cloud-auth-message" role="status" aria-live="polite" class="hidden text-sm text-center mt-4"></p><p class="text-[10px] text-center text-slate-500 mt-5">Con cuenta, el progreso se guarda en la nube. Como invitado, se guarda en localStorage de este navegador y no se comparte con otros dispositivos.</p></div></div>
+
+<script id="ssi-auth-recovery-bridge">
+(()=> {
+  const message=(text,isError=true)=>{
+    const el=document.getElementById('cloud-auth-message');
+    if(!el)return;
+    el.textContent=text;
+    el.style.display=text?'block':'none';
+    el.classList.toggle('hidden',!text);
+    el.style.color=isError?'#fda4af':'#86efac';
+  };
+  document.addEventListener('submit',event=>{
+    if(event.target?.id!=='cloud-auth-form')return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(typeof window.__ssiSubmitCloudAuth==='function'){
+      Promise.resolve(window.__ssiSubmitCloudAuth(event)).catch(error=>{
+        console.error('Error en el puente de autenticación:',error);
+        message('No se pudo procesar el acceso. Recarga el juego e inténtalo otra vez.');
+      });
+    }else message('El módulo de acceso no terminó de cargar. Recarga la página para volver a intentarlo.');
+  },true);
+  document.addEventListener('click',event=>{
+    const button=event.target?.closest?.('#cloud-guest-button,#cloud-auth-switch');
+    if(!button)return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if(button.id==='cloud-auth-switch'){
+      if(typeof window.__ssiToggleCloudAuthMode==='function')window.__ssiToggleCloudAuthMode();
+      else message('El módulo de cuentas no terminó de cargar. Recarga la página.');
+      return;
+    }
+    try{
+      if(typeof window.startGuestMode==='function')window.startGuestMode();
+      else message('El modo invitado no terminó de cargar. Recarga la página.');
+    }catch(error){
+      console.error('Error al iniciar como invitado:',error);
+      message('No se pudo abrir el modo invitado. Recarga la página e inténtalo otra vez.');
+    }
+  },true);
+})();
+</script>
 <div id="ssi-admin-overlay" aria-hidden="true"><section id="ssi-admin-panel" role="dialog" aria-modal="true" aria-labelledby="ssi-admin-title">
 <div class="flex items-center justify-between gap-3 mb-4"><div><p class="text-xs tracking-[.25em] text-cyan-300 font-black">SUPER SMASH ISLAND</p><h2 id="ssi-admin-title" class="text-3xl font-black font-teko text-white">CENTRO DE ADMINISTRACIÓN</h2></div><button type="button" onclick="closeSSIAdmin()" class="rounded-xl bg-slate-800 border border-slate-600 px-4 py-2 text-white">Cerrar ✕</button></div>
 <div id="ssi-admin-content" class="space-y-4"><p class="text-slate-300">Comprobando permisos...</p></div>
