@@ -58,7 +58,7 @@ app.use(helmet({
   },
   crossOriginEmbedderPolicy: false
 }));
-app.use(express.json({ limit: '32kb' }));
+app.use(express.json({ limit: '256kb' }));
 app.use(express.urlencoded({ extended: false, limit: '8kb' }));
 app.use(session({
   name: 'ssi.sid',
@@ -145,7 +145,7 @@ function defaultProfile() {
     touchPositions: {},
     forceTouch: false,
     unlockedAccessories: [], equippedAccessories: {}, unlockedMapSkins: [], selectedMapSkin: 'default',
-    streakCount: 0, streakLastClaimDate: null, streakClaimedToday: false, streakCycleStartDate: null, streakBlockedUntil: null, streakRewards: [], dailyQuestDate: null, dailyQuests: [], weeklyRewardWeek: null, unlockedTitles: [], unlockedAvatars: [], selectedAvatar: null
+    streakCount: 0, streakLastClaimDate: null, streakClaimedToday: false, streakCycleStartDate: null, streakBlockedUntil: null, streakRewards: [], dailyQuestDate: null, dailyQuests: [], weeklyRewardWeek: null, unlockedTitles: [], unlockedAvatars: [], selectedAvatar: null, customAvatar: null, customAvatarUnlocked: false, customAvatarSelected: false
   };
 }
 function safeProfile(value) {
@@ -176,7 +176,10 @@ function safeProfile(value) {
     weeklyRewardWeek: typeof source.weeklyRewardWeek === 'string' ? source.weeklyRewardWeek : null,
     unlockedTitles: [...new Set((Array.isArray(source.unlockedTitles)?source.unlockedTitles:[]).filter(x=>typeof x==='string'&&x.length<=60))].slice(0,30),
     unlockedAvatars: [...new Set((Array.isArray(source.unlockedAvatars)?source.unlockedAvatars:[]).filter(id=>PROFILE_AVATAR_SET.has(String(id))))].slice(0,PROFILE_AVATAR_IDS.length),
-    selectedAvatar: PROFILE_AVATAR_SET.has(String(source.selectedAvatar||'')) && (Array.isArray(source.unlockedAvatars)?source.unlockedAvatars:[]).includes(source.selectedAvatar) ? String(source.selectedAvatar) : null
+    selectedAvatar: PROFILE_AVATAR_SET.has(String(source.selectedAvatar||'')) && (Array.isArray(source.unlockedAvatars)?source.unlockedAvatars:[]).includes(source.selectedAvatar) ? String(source.selectedAvatar) : null,
+    customAvatar: source.customAvatarUnlocked === true && typeof source.customAvatar === 'string' && /^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(source.customAvatar) && source.customAvatar.length <= 180000 ? source.customAvatar : null,
+    customAvatarUnlocked: source.customAvatarUnlocked === true,
+    customAvatarSelected: source.customAvatarSelected === true && source.customAvatarUnlocked === true && typeof source.customAvatar === 'string' && source.customAvatar.length <= 180000
   };
 }
 function clampInt(value, min, max, fallback) {
@@ -748,6 +751,11 @@ app.put('/api/profile', requireAuth, async (req, res) => {
     if (body.forceTouch !== undefined) profile.forceTouch = body.forceTouch === true;
     if (body.selectedAvatar === null) profile.selectedAvatar = null;
     else if (PROFILE_AVATAR_SET.has(String(body.selectedAvatar||'')) && profile.unlockedAvatars.includes(body.selectedAvatar)) profile.selectedAvatar = body.selectedAvatar;
+    if (body.customAvatar !== undefined || body.customAvatarSelected !== undefined) {
+      if (!profile.customAvatarUnlocked) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'Primero desbloquea la foto personalizada por 100 gemas.' }); }
+      if (body.customAvatar !== undefined) { const image=body.customAvatar; if(image!==null&&(typeof image!=='string'||image.length>180000||!/^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))){await client.query('ROLLBACK');return res.status(400).json({error:'Imagen no válida o demasiado grande.'});} profile.customAvatar=image; }
+      if (body.customAvatarSelected !== undefined) profile.customAvatarSelected=body.customAvatarSelected===true&&!!profile.customAvatar;
+    }
     const updated = await client.query(
       'UPDATE ssi_users SET profile=$1::jsonb, updated_at=NOW() WHERE id=$2 RETURNING id, username, profile, created_at, role',
       [JSON.stringify(profile), req.session.userId]
@@ -759,6 +767,9 @@ app.put('/api/profile', requireAuth, async (req, res) => {
     jsonError(res, error);
   } finally { client.release(); }
 });
+
+// Desbloqueo de foto personalizada. Las gemas se descuentan en una transacción.
+app.post('/api/profile/avatar/custom/purchase', requireAuth, async (req,res)=>{const client=await pool.connect();try{await client.query('BEGIN');const found=await client.query('SELECT id,username,profile,created_at,role FROM ssi_users WHERE id=$1 FOR UPDATE',[req.session.userId]);if(!found.rowCount){await client.query('ROLLBACK');return res.status(401).json({error:'Inicia sesión otra vez.'});}const row=found.rows[0],profile=safeProfile(row.profile);if(!profile.customAvatarUnlocked){if(row.role!=='admin'&&profile.gems<100){await client.query('ROLLBACK');return res.status(400).json({error:'Necesitas 100 gemas.'});}if(row.role!=='admin')profile.gems-=100;profile.customAvatarUnlocked=true;}const updated=await client.query('UPDATE ssi_users SET profile=$1::jsonb,updated_at=NOW() WHERE id=$2 RETURNING id,username,profile,created_at,role',[JSON.stringify(profile),req.session.userId]);await client.query('COMMIT');res.json({user:publicUser(updated.rows[0])});}catch(e){await client.query('ROLLBACK').catch(()=>{});jsonError(res,e);}finally{client.release();}});
 
 // Compras y equipamiento de accesorios: Neon es la fuente de verdad.
 app.post('/api/accessories/action', requireAuth, async (req, res) => {
