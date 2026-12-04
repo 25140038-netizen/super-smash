@@ -7807,14 +7807,17 @@ function applyRoomState(data) {
         const tab = id.match(/^tab-btn-(home|shop|controls|ranking|daily|account)$/);
         try {
           if (tab) { if (typeof window.switchTab === 'function') { window.switchTab(tab[1]); handled = true; } else { console.error('La navegación aún no está disponible:', tab[1]); } }
+          // Si el botón ya tiene una acción inline, ejecutamos esa acción primero.
+          // El mapa de respaldo solo debe atender botones que no tengan onclick:
+          // de lo contrario puede interceptar el clic y llamar a una función global
+          // inexistente, cancelando la acción real del botón.
+          else if (button.hasAttribute('onclick')) handled = invokeInline(button, event);
           else if (actions[id]) {
-            try { actions[id](); } catch (actionError) {
+            try { actions[id](); handled = true; } catch (actionError) {
               console.error('Falló la acción del botón:', id, actionError);
               const b = button; if (b) { b.disabled = false; b.style.pointerEvents = 'auto'; b.style.opacity = ''; }
             }
-            handled = true;
           }
-          else if (button.hasAttribute('onclick')) handled = invokeInline(button, event);
         } catch (error) { console.error('No se pudo ejecutar el botón:', id || button.textContent.trim(), error); }
         if (handled) { event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation(); }
       }, true);
