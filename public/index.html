@@ -8109,7 +8109,7 @@ pointer-events: none !important;
    }else{content.innerHTML='<p class="text-slate-300">Esta cuenta no es administradora y el espacio de administrador ya fue asignado o falta configurar la clave privada en Render.</p>';}
   }catch(e){content.innerHTML='<p class="text-rose-300">'+esc(e.message)+'</p>';}
  };
- async function claimAdmin(){const key=document.getElementById('ssi-admin-setup-key')?.value||'';const msg=document.getElementById('ssi-admin-msg');const btn=document.getElementById('ssi-admin-claim');if(btn)btn.disabled=true;try{await api('/api/admin/claim',{method:'POST',body:JSON.stringify({setupKey:key})});sessionManager.currentUser.isAdmin=true;await loadOverview();}catch(e){if(msg)msg.textContent=e.message;}finall
+ async function claimAdmin(){const key=document.getElementById('ssi-admin-setup-key')?.value||'';const msg=document.getElementById('ssi-admin-msg');const btn=document.getElementById('ssi-admin-claim');if(btn)btn.disabled=true;try{await api('/api/admin/claim',{method:'POST',body:JSON.stringify({setupKey:key})});sessionManager.currentUser.isAdmin=true;await loadOverview();}catch(e){if(msg)msg.textContent=e.message;}finally{if(btn)btn.disabled=false;}}
  async function loadOverview(){
   content.innerHTML='<p class="text-slate-300">Cargando cuentas...</p>';
   try{
