@@ -7872,14 +7872,34 @@ document.addEventListener('DOMContentLoaded', function () {
  const installButton=document.getElementById('pwa-install-button');
  const helpModal=document.getElementById('pwa-help-modal');
  const helpContent=document.getElementById('pwa-help-content');
- const closeHelp=()=>{if(helpModal)helpModal.hidden=true;};
  const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+ const isSafariIOS=()=>isIOS()&&/Safari/i.test(navigator.userAgent)&&!/(CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo)/i.test(navigator.userAgent);
  let installPrompt=null;
+ const closeHelp=()=>{if(helpModal)helpModal.hidden=true;};
  const hideInstallButton=()=>{if(installButton)installButton.hidden=true;};
  const showHelp=(html)=>{if(!helpModal||!helpContent)return;helpContent.innerHTML=html;helpModal.hidden=false;};
+ const copyGameLink=async()=>{
+  const url=location.href.split('#')[0];
+  try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(url);else{const field=document.createElement('textarea');field.value=url;field.style.position='fixed';field.style.opacity='0';document.body.appendChild(field);field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw new Error('copy failed');}
+   const status=document.getElementById('pwa-copy-status');if(status)status.textContent='¡Enlace copiado! Ábrelo en Safari.';
+  }catch(error){const status=document.getElementById('pwa-copy-status');if(status)status.textContent='Copia este enlace desde la barra del navegador: '+url;}
+ };
+ const showIOSInstall=()=>{
+  if(isSafariIOS()){
+   showHelp('<div class="text-center mb-4"><div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-300/40 bg-gradient-to-br from-cyan-500 to-blue-700 text-3xl shadow-lg">⚔️</div><p class="text-lg font-black text-white">Tu juego puede quedar como una app</p><p class="mt-1 text-xs text-slate-400">Solo necesitas añadirlo una vez. Después aparecerá su icono en la pantalla de inicio.</p></div><div class="space-y-3"><div class="flex gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500 font-black text-white">1</span><div><b class="text-white">Abre Compartir</b><p class="text-xs text-slate-300">Toca el botón cuadrado con la flecha hacia arriba en Safari.</p></div></div><div class="flex gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500 font-black text-white">2</span><div><b class="text-white">Añadir a pantalla de inicio</b><p class="text-xs text-slate-300">Desliza las opciones hacia abajo si hace falta. Si no aparece, entra en «Editar acciones».</p></div></div><div class="flex gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3"><span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500 font-black text-white">3</span><div><b class="text-white">Confirma «Añadir»</b><p class="text-xs text-slate-300">¡Listo! Busca Super Smash Island en tu pantalla de inicio y ábrelo desde su icono.</p></div></div></div><p class="mt-3 rounded-lg bg-amber-400/10 p-2 text-xs text-amber-200">Apple requiere esta confirmación manual. No permite que una página la complete automáticamente.</p>');
+  }else{
+   showHelp('<div class="text-center mb-3"><div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-700 text-3xl">⚔️</div><b class="text-white">Primero abre el juego en Safari</b><p class="mt-1 text-xs text-slate-300">La instalación de iPhone y iPad se realiza desde Safari, no desde navegadores integrados ni desde Chrome.</p></div><button id="pwa-copy-link" type="button" class="w-full rounded-xl bg-emerald-600 px-4 py-3 font-black text-white">COPIAR ENLACE DEL JUEGO</button><p id="pwa-copy-status" class="mt-2 text-center text-xs text-slate-300">Después pega el enlace en Safari y toca Compartir → Añadir a pantalla de inicio.</p>');
+   document.getElementById('pwa-copy-link')?.addEventListener('click',copyGameLink);
+  }
+ };
  if(installButton){
-  if(isStandalone()) hideInstallButton();
+  if(isStandalone())hideInstallButton();
+  else if(isIOS()){
+   const label=installButton.querySelector('span');if(label)label.textContent='AÑADIR A PANTALLA DE INICIO';
+   const icon=installButton.querySelector('i');if(icon)icon.className='fa-solid fa-mobile-screen-button text-xl';
+   installButton.hidden=false;
+  }
   installButton.addEventListener('click',async()=>{
    if(isStandalone()){hideInstallButton();return;}
    if(installPrompt){
@@ -7889,11 +7909,8 @@ document.addEventListener('DOMContentLoaded', function () {
     finally{installPrompt=null;installButton.disabled=false;}
     return;
    }
-   if(isIOS()){
-    showHelp('<p class="mb-2">En iPhone o iPad, Safari permite añadir el juego a la pantalla de inicio:</p><ol><li>Abre este juego en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrado con una flecha).</li><li>Desliza y selecciona <b>Añadir a pantalla de inicio</b>.</li><li>Confirma con <b>Añadir</b>.</li></ol><p class="mt-3 text-xs text-slate-400">Si no aparece la opción, comprueba que estás usando Safari y no una pestaña integrada de otra aplicación.</p>');
-   }else{
-    showHelp('<p>Para instalarlo, abre el menú del navegador (⋮ o ⋯) y busca <b>Instalar aplicación</b>, <b>Instalar Super Smash Island</b> o <b>Añadir a pantalla de inicio</b>.</p><p class="mt-2 text-xs text-slate-400">En algunos navegadores el botón de instalación aparece después de visitar el juego y usarlo un momento. La página debe estar publicada con HTTPS.</p>');
-   }
+   if(isIOS()){showIOSInstall();return;}
+   showHelp('<div class="text-center mb-3"><div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-600 text-3xl">⚔️</div><b class="text-white">Instala Super Smash Island</b><p class="mt-1 text-xs text-slate-300">Abre el menú del navegador y elige «Instalar aplicación» o «Añadir a pantalla de inicio».</p></div>');
   });
  }
  document.getElementById('pwa-help-close')?.addEventListener('click',closeHelp);
@@ -7901,10 +7918,12 @@ document.addEventListener('DOMContentLoaded', function () {
  helpModal?.addEventListener('click',e=>{if(e.target===helpModal)closeHelp();});
  window.addEventListener('beforeinstallprompt',event=>{
   event.preventDefault();installPrompt=event;
-  if(installButton&&!isStandalone())installButton.hidden=false;
+  if(installButton&&!isStandalone()&&!isIOS())installButton.hidden=false;
  });
  window.addEventListener('appinstalled',()=>{installPrompt=null;hideInstallButton();});
- if(isIOS()&&installButton&&!isStandalone())installButton.hidden=false;
+ const syncInstallState=()=>{if(isStandalone())hideInstallButton();};
+ window.addEventListener('pageshow',syncInstallState);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncInstallState();});
  if('serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{reg.update().catch(()=>{});}).catch(error=>console.warn('No se pudo registrar el Service Worker:',error)));
  }
