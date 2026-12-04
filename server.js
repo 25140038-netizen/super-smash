@@ -136,6 +136,7 @@ const CHARACTER_PRICES = Object.freeze({
 const VALID_CHARACTERS = new Set(Object.keys(CHARACTER_PRICES));
 const PROFILE_AVATAR_IDS = Object.freeze(['fox','wolf','dragon','tiger','robot','ghost','crown','alien','skull','phoenix','shark','unicorn']);
 const PROFILE_AVATAR_SET = new Set(PROFILE_AVATAR_IDS);
+const VALID_MAP_SKINS = new Set(['fire','sunset','ice','candy','toxic','volcano','desert','sakura','neon','gold','rainbow']);
 
 // Catálogo de accesorios del HTML: 20 IDs estables, cuatro por zona.
 const ACCESSORY_TYPES_BY_ID = Object.freeze(Object.fromEntries(
@@ -704,7 +705,7 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       pool.query("SELECT id, username, role, profile, created_at FROM ssi_users ORDER BY created_at DESC LIMIT 100"),
       pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE finished_at IS NULL)::int AS unfinished FROM ssi_matches")
     ]);
-    res.json({ users: users.rows.map(row => ({ id: row.id, username: row.username, isAdmin: row.role === 'admin', coins: safeProfile(row.profile).coins, characters: safeProfile(row.profile).unlockedChars.length, createdAt: row.created_at })), stats: { users: users.rowCount, matches: matches.rows[0].total, unfinishedMatches: matches.rows[0].unfinished } });
+    res.json({ users: users.rows.map(row => { const profile = safeProfile(row.profile); return { id: row.id, username: row.username, isAdmin: row.role === 'admin', coins: profile.coins, cups: profile.cups, gems: profile.gems, wins: profile.wins, characters: profile.unlockedChars.length, avatarId: profile.selectedAvatar, createdAt: row.created_at }; }), stats: { users: users.rowCount, matches: matches.rows[0].total, unfinishedMatches: matches.rows[0].unfinished } });
   } catch (error) { jsonError(res, error); }
 });
 
@@ -737,12 +738,82 @@ app.post('/api/admin/users/:id/unlock-all', requireAdmin, async (req, res) => {
     if (!found.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'No se encontró esa cuenta.' }); }
     const profile = safeProfile(found.rows[0].profile);
     profile.unlockedChars = [...VALID_CHARACTERS];
+    profile.unlockedAccessories = Object.keys(ACCESSORY_TYPES_BY_ID);
+    profile.unlockedMapSkins = [...VALID_MAP_SKINS];
+    profile.unlockedAvatars = [...PROFILE_AVATAR_IDS];
+    profile.customAvatarUnlocked = true;
     const updated = await client.query('UPDATE ssi_users SET profile=$1::jsonb, updated_at=NOW() WHERE id=$2 RETURNING username', [JSON.stringify(profile), targetId]);
     await client.query('COMMIT');
     await recordAdminAction(req.session.userId, 'unlock_all_characters', targetId);
     res.json({ ok: true, username: updated.rows[0].username, unlocked: profile.unlockedChars.length });
   } catch (error) { await client.query('ROLLBACK').catch(() => {}); jsonError(res, error); }
   finally { client.release(); }
+});
+
+
+app.post('/api/admin/users/:id/manage', requireAdmin, async (req, res) => {
+  const targetId = String(req.params.id || '');
+  if (!/^[0-9a-f-]{36}$/i.test(targetId)) return res.status(400).json({ error: 'Jugador no válido.' });
+  const body = req.body || {};
+  const amounts = {};
+  for (const key of ['coins', 'cups', 'gems', 'wins']) {
+    const value = body[key] === undefined || body[key] === '' ? 0 : Number(body[key]);
+    if (!Number.isSafeInteger(value) || value < 0 || value > 1000000000) return res.status(400).json({ error: 'Las recompensas deben ser números enteros entre 0 y 1,000,000,000.' });
+    amounts[key] = value;
+  }
+  const avatarId = body.avatarId ? String(body.avatarId) : '';
+  if (avatarId && !PROFILE_AVATAR_SET.has(avatarId)) return res.status(400).json({ error: 'Esa foto de perfil no existe.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query('SELECT id, username, profile, role FROM ssi_users WHERE id=$1 FOR UPDATE', [targetId]);
+    if (!found.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'No se encontró esa cuenta.' }); }
+    const profile = safeProfile(found.rows[0].profile);
+    for (const key of Object.keys(amounts)) profile[key] = Math.min(2000000000, profile[key] + amounts[key]);
+    if (avatarId) {
+      if (!profile.unlockedAvatars.includes(avatarId)) profile.unlockedAvatars.push(avatarId);
+      profile.selectedAvatar = avatarId;
+      profile.customAvatarSelected = false;
+    }
+    if (body.unlockAll === true) {
+      profile.unlockedChars = [...VALID_CHARACTERS];
+      profile.unlockedAccessories = Object.keys(ACCESSORY_TYPES_BY_ID);
+      profile.unlockedMapSkins = [...VALID_MAP_SKINS];
+      profile.unlockedAvatars = [...PROFILE_AVATAR_IDS];
+      profile.customAvatarUnlocked = true;
+    }
+    const updated = await client.query(
+      'UPDATE ssi_users SET profile=$1::jsonb, updated_at=NOW() WHERE id=$2 RETURNING id, username, profile, created_at, role',
+      [JSON.stringify(profile), targetId]
+    );
+    await client.query('COMMIT');
+    await recordAdminAction(req.session.userId, 'manage_player', targetId, { amounts, avatarId: avatarId || null, unlockAll: body.unlockAll === true });
+    res.json({ ok: true, user: publicUser(updated.rows[0]) });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    jsonError(res, error);
+  } finally { client.release(); }
+});
+
+app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
+  const targetId = String(req.params.id || '');
+  if (!/^[0-9a-f-]{36}$/i.test(targetId)) return res.status(400).json({ error: 'Jugador no válido.' });
+  if (targetId === req.session.userId) return res.status(400).json({ error: 'No puedes borrar tu propia cuenta de administrador.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query('SELECT id, username, role FROM ssi_users WHERE id=$1 FOR UPDATE', [targetId]);
+    if (!found.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'No se encontró esa cuenta.' }); }
+    if (found.rows[0].role === 'admin') { await client.query('ROLLBACK'); return res.status(403).json({ error: 'No se pueden borrar cuentas administradoras desde este panel.' }); }
+    await client.query("DELETE FROM ssi_sessions WHERE sess->>'userId'=$1", [targetId]).catch(() => {});
+    await client.query('DELETE FROM ssi_users WHERE id=$1', [targetId]);
+    await client.query('COMMIT');
+    await recordAdminAction(req.session.userId, 'delete_player_account', null, { deletedUserId: targetId, username: found.rows[0].username });
+    res.json({ ok: true, username: found.rows[0].username });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    jsonError(res, error);
+  } finally { client.release(); }
 });
 
 // This endpoint syncs only settings. Currency and unlocks are changed by dedicated server routes.
