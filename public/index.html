@@ -4175,6 +4175,9 @@ Guardar
     let gameState = 'MENU';
     let matchStartTime = 0;
     let selectedDifficulty = 'normal';
+    // Identificador estable del último modo iniciado; evita que banderas antiguas
+    // o la dificultad seleccionada desvíen el botón Revancha a otro modo.
+    let lastMatchType = null;
     let isZombieMode = false, zombies = [], zombieWave = 1, zombieWaveTotal = 0;
     let zombieWaveSpawned = 0, zombieSpawnTimer = 0;
     const MAX_ACTIVE_ZOMBIES = 5, ZOMBIE_SPAWN_INTERVAL = 45; // 45 frames ≈ 0.75 s a 60 FPS.
@@ -4782,6 +4785,7 @@ function startRoomMatch() {
 }
 function startRoomGame(playersInfo) {
   if (roomGameStarted) return;
+  lastMatchType = 'room';
   if (!playersInfo || !playersInfo.length) playersInfo = roomPlayers || [];
   const user = sessionManager.currentUser;
   if (!user) { alert('Debes iniciar sesión'); return; }
@@ -4981,6 +4985,7 @@ function leaveRoom(silent = false, notify = true) {
     }
     function startMultiplayerQueue() {
       if (!requireAuthenticated()) return;
+      lastMatchType = 'online';
       if (typeof Peer === 'undefined' || typeof mqtt === 'undefined') {
         alert('Las librerías de multijugador (PeerJS/MQTT) no se cargaron. Recarga la página e inténtalo de nuevo.');
         return;
@@ -5948,6 +5953,7 @@ function leaveRoom(silent = false, notify = true) {
       });
     }
     function startZombieMode() {
+  lastMatchType = 'zombies';
   isRoomMatch = false;
   window.roomFighters = [];
       if (!requireAuthenticated()) return;
@@ -5985,6 +5991,7 @@ function leaveRoom(silent = false, notify = true) {
       startBattleIntro(user?.username || 'JUGADOR 1', equippedChar.name, 'ZOMBIS', `OLEADA ${zombieWave}`, 'MODO ZOMBIES');
     }
     function startGameVSBot() {
+  lastMatchType = 'bot';
   isRoomMatch = false;
   window.roomFighters = [];
   isOnlineMatch = false;
@@ -6032,9 +6039,12 @@ function leaveRoom(silent = false, notify = true) {
         document.getElementById('pause-menu')?.classList.add('hidden');
         return startArcadeMode(arcadeId, arcadeCharacterId);
       }
+      // Prioridad al modo real de la última partida, no a banderas heredadas.
+      if (lastMatchType === 'online' || isOnlineMatch) return startMultiplayerQueue();
       if (!sessionManager.authenticated) return recoverLocalSession('Revancha');
+      if (lastMatchType === 'zombies' || isZombieMode) { selectedDifficulty='zombies'; return startZombieMode(); }
+      if (lastMatchType === 'bot') return startGameVSBot();
       if (isZombieMode || selectedDifficulty === 'zombies') { selectedDifficulty='zombies'; return startZombieMode(); }
-      if (isOnlineMatch) return startMultiplayerQueue();
       return startGameVSBot();
     }
     window.restartCurrentMode = restartCurrentMode;
@@ -6139,6 +6149,7 @@ function leaveRoom(silent = false, notify = true) {
         if (queueStatusTimeout) { clearTimeout(queueStatusTimeout); queueStatusTimeout = null; }
       } catch (_) {}
       cloudMatchGeneration++; cloudMatchPromise = Promise.resolve(null);
+      lastMatchType = null;
       roomGameStarted = false; roomMatchEnded = false; roomPlayers = [];
       isZombieMode = false; zombies = []; setZombieHud(false);
       isOnlineMatch = false; isRoomMatch = false; inQueue = false;
@@ -6987,6 +6998,7 @@ function applyRoomState(data) {
     }
     function startArcadeMode(id, preserveCharacterId=null){
       if(!arcadeConfig[id]&&!arcadeIsAdmin()) return;
+      lastMatchType = 'arcade';
       const mode=ARCADE_MODES.find(m=>m.id===id); if(!mode) return;
       audio?.init?.(); document.body.classList.add('arcade-zone-active'); stopBattleIntro(); arcadeResetModifiers();
       isOnlineMatch=false; isRoomMatch=false; inQueue=false; roomGameStarted=false;
