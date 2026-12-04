@@ -28,6 +28,12 @@ if (IS_PRODUCTION && SESSION_SECRET.length < 32) {
 
 const { Pool } = pg;
 const pool = new Pool({ connectionString: DATABASE_URL, max: 10, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 });
+// Evita que un error de una conexión inactiva de PostgreSQL se convierta en
+// un evento 'error' sin manejar y cierre todo el servidor. Las rutas siguen
+// devolviendo errores controlados si la base de datos no está disponible.
+pool.on('error', (error) => {
+  console.error('[PostgreSQL] Error en una conexión inactiva del pool:', error?.message || error);
+});
 const PgStore = connectPgSimple(session);
 const app = express();
 app.disable('x-powered-by');
