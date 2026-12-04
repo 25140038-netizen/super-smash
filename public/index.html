@@ -8206,7 +8206,7 @@ pointer-events: none !important;
    catch(e){report(e.message,true);}finally{deleteButton.disabled=false;}
   };
  }
-g)msg.textContent=e.message;}}
+
  document.addEventListener('keydown',e=>{if(e.altKey&&e.shiftKey&&e.key.toLowerCase()==='a'){e.preventDefault();window.openSSIAdmin();}if(e.key==='Escape'&&overlay.classList.contains('open'))window.closeSSIAdmin();});
  const logo=document.querySelector('#top-navbar > div:first-child');let taps=0,timer=null;if(logo){logo.addEventListener('click',()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1400);if(taps>=5){taps=0;window.openSSIAdmin();}});}
 })();
