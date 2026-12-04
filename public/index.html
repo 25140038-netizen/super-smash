@@ -7776,7 +7776,7 @@ function applyRoomState(data) {
         }
       };
       document.addEventListener('click', (event) => {
-        const button = event.target?.closest?.('button'); if (!button) return;
+        const button = event.target?.closest?.('[onclick], button[id^="tab-btn-"]'); if (!button) return;
         if (button.id === 'cloud-auth-submit' || button.id === 'cloud-auth-switch') return;
         let handled = false;
         const id = button.id;
