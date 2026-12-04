@@ -1,5 +1,5 @@
 /* Super Smash Island PWA Service Worker */
-const CACHE_VERSION = 'ssi-pwa-v11-session-buttons';
+const CACHE_VERSION = 'ssi-pwa-v12-all-clicks';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const CORE_FILES = [
