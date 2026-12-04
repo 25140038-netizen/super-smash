@@ -177,7 +177,7 @@ function safeProfile(value) {
     unlockedTitles: [...new Set((Array.isArray(source.unlockedTitles)?source.unlockedTitles:[]).filter(x=>typeof x==='string'&&x.length<=60))].slice(0,30),
     unlockedAvatars: [...new Set((Array.isArray(source.unlockedAvatars)?source.unlockedAvatars:[]).filter(id=>PROFILE_AVATAR_SET.has(String(id))))].slice(0,PROFILE_AVATAR_IDS.length),
     selectedAvatar: PROFILE_AVATAR_SET.has(String(source.selectedAvatar||'')) && (Array.isArray(source.unlockedAvatars)?source.unlockedAvatars:[]).includes(source.selectedAvatar) ? String(source.selectedAvatar) : null,
-    customAvatar: source.customAvatarUnlocked === true && typeof source.customAvatar === 'string' && /^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(source.customAvatar) && source.customAvatar.length <= 180000 ? source.customAvatar : null,
+    customAvatar: source.customAvatarUnlocked === true && typeof source.customAvatar === 'string' && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(source.customAvatar) && source.customAvatar.length <= 180000 ? source.customAvatar : null,
     customAvatarUnlocked: source.customAvatarUnlocked === true,
     customAvatarSelected: source.customAvatarSelected === true && source.customAvatarUnlocked === true && typeof source.customAvatar === 'string' && source.customAvatar.length <= 180000
   };
@@ -753,7 +753,7 @@ app.put('/api/profile', requireAuth, async (req, res) => {
     else if (PROFILE_AVATAR_SET.has(String(body.selectedAvatar||'')) && profile.unlockedAvatars.includes(body.selectedAvatar)) profile.selectedAvatar = body.selectedAvatar;
     if (body.customAvatar !== undefined || body.customAvatarSelected !== undefined) {
       if (!profile.customAvatarUnlocked) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'Primero desbloquea la foto personalizada por 100 gemas.' }); }
-      if (body.customAvatar !== undefined) { const image=body.customAvatar; if(image!==null&&(typeof image!=='string'||image.length>180000||!/^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))){await client.query('ROLLBACK');return res.status(400).json({error:'Imagen no válida o demasiado grande.'});} profile.customAvatar=image; }
+      if (body.customAvatar !== undefined) { const image=body.customAvatar; if(image!==null&&(typeof image!=='string'||image.length>180000||!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image))){await client.query('ROLLBACK');return res.status(400).json({error:'Imagen no válida o demasiado grande.'});} profile.customAvatar=image; }
       if (body.customAvatarSelected !== undefined) profile.customAvatarSelected=body.customAvatarSelected===true&&!!profile.customAvatar;
     }
     const updated = await client.query(
