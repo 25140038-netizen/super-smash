@@ -4571,7 +4571,23 @@ Guardar
     document.getElementById('btn-pause').addEventListener('click', togglePause);
     document.getElementById('btn-resume').addEventListener('click', togglePause);
     document.getElementById('btn-restart-pause').addEventListener('click', () => restartCurrentMode());
-    document.getElementById('btn-quit').onclick = (event) => { event?.preventDefault?.(); returnToMenu(); };
+    // Ambos botones de salida usan exactamente la misma ruta de limpieza.
+    const exitToMainMenu = (event) => {
+      event?.preventDefault?.();
+      event?.stopPropagation?.();
+      try { returnToMenu(); }
+      catch (error) {
+        console.error('No se pudo volver al menú principal:', error);
+        // Recuperación visual de emergencia si falla alguna limpieza de red.
+        document.body.classList.remove('battle-active','arcade-zone-active');
+        ['game-over-menu','pause-menu','hud-overlay','view-arcade'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+        const home = document.getElementById('view-home');
+        if (home) { home.classList.remove('hidden'); home.style.display=''; home.style.visibility='visible'; home.style.opacity='1'; home.style.pointerEvents='auto'; }
+        gameState = 'MENU';
+      }
+    };
+    document.getElementById('btn-quit')?.addEventListener('click', exitToMainMenu);
+    document.getElementById('btn-menu-from-end')?.addEventListener('click', exitToMainMenu);
 let roomCode = null;
 let isRoomHost = false;
 let roomPlayers = []; // {peerId, name, charId, conn?, fighter?}
