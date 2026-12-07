@@ -6349,49 +6349,44 @@ function leaveRoom(silent = false, notify = true) {
       refreshAccountCounters();
     }
     function returnToMenu() {
-      // Salida de emergencia: limpiar red, overlays y controles aunque una conexión falle.
+      // Ruta única de salida: limpia partida/red y restaura siempre la pantalla principal.
       try { releaseBattleButtons(); } catch (_) {}
-      try { localInputs.left=localInputs.right=localInputs.jump=localInputs.jumpPressed=false; localInputs.shield=localInputs.attackLight=localInputs.attackHeavy=localInputs.attackSpecial=false; } catch (_) {}
-      try { stopBattleIntro(); } catch (_) {}
       try {
-        if (isRoomMatch || roomCode || roomMqtt || roomConns.size) leaveRoom(true, true);
-      } catch (error) { console.warn('Limpieza de sala incompleta:', error); }
+        localInputs.left=localInputs.right=localInputs.jump=localInputs.jumpPressed=false;
+        localInputs.shield=localInputs.attackLight=localInputs.attackHeavy=localInputs.attackSpecial=false;
+      } catch (_) {}
+      try { stopBattleIntro(); } catch (_) {}
+      try { if (isRoomMatch || roomCode || roomMqtt || (roomConns && roomConns.size)) leaveRoom(true, true); } catch (e) { console.warn('Limpieza de sala:',e); }
       try { if (inQueue) cancelMultiplayerQueue(); } catch (_) {}
       try {
-        if (mpConn) {
-          try { if (mpConn.open) mpConn.send({ type: 'PLAYER_QUIT' }); } catch (_) {}
-          try { mpConn.close(); } catch (_) {}
-        }
-        mpConn = null;
+        if (mpConn) { try { if (mpConn.open) mpConn.send({type:'PLAYER_QUIT'}); } catch (_) {} try { mpConn.close(); } catch (_) {} }
+        mpConn=null;
         if (mpPeer) { try { mpPeer.destroy(); } catch (_) {} }
-        mpPeer = null;
-      } catch (error) { console.warn('Limpieza P2P incompleta:', error); }
-      try {
-        if (mpMqttClient) { mpMqttClient.end(true); mpMqttClient = null; }
-        if (mpOfferTimer) { clearTimeout(mpOfferTimer); mpOfferTimer = null; }
-        if (mpHandshakeStartTimer) { clearTimeout(mpHandshakeStartTimer); mpHandshakeStartTimer = null; }
-        if (queueTimeout) { clearInterval(queueTimeout); queueTimeout = null; }
-        if (queueStatusTimeout) { clearTimeout(queueStatusTimeout); queueStatusTimeout = null; }
+        mpPeer=null;
       } catch (_) {}
-      cloudMatchGeneration++; cloudMatchPromise = Promise.resolve(null);
-      lastMatchType = null;
-      roomGameStarted = false; roomMatchEnded = false; roomPlayers = [];
-      isZombieMode = false; zombies = []; setZombieHud(false);
-      isOnlineMatch = false; isRoomMatch = false; inQueue = false;
-      isRoomHost = false; roomCode = null; myPeerId = null;
-      player1 = null; player2 = null; window.roomFighters = [];
-      try { projectiles.length = 0; abilityZones.length = 0; particles.length = 0; } catch (_) {}
-      try { arcadeState = null; arcadeResetModifiers?.(); } catch (_) {}
-      gameState = 'MENU';
+      try { if (mpMqttClient) { mpMqttClient.end(true); mpMqttClient=null; } } catch (_) {}
+      try { if (mpOfferTimer) clearTimeout(mpOfferTimer); } catch (_) {}
+      try { if (mpHandshakeStartTimer) clearTimeout(mpHandshakeStartTimer); } catch (_) {}
+      try { if (queueTimeout) clearInterval(queueTimeout); } catch (_) {}
+      try { if (queueStatusTimeout) clearTimeout(queueStatusTimeout); } catch (_) {}
+      mpOfferTimer=null; mpHandshakeStartTimer=null; queueTimeout=null; queueStatusTimeout=null;
+      cloudMatchGeneration++; cloudMatchPromise=Promise.resolve(null); lastMatchType=null;
+      roomGameStarted=false; roomMatchEnded=false; roomPlayers=[];
+      isZombieMode=false; zombies=[]; setZombieHud(false);
+      isOnlineMatch=false; isRoomMatch=false; inQueue=false; isRoomHost=false; roomCode=null; myPeerId=null;
+      player1=null; player2=null; window.roomFighters=[];
+      try { projectiles.length=0; abilityZones.length=0; particles.length=0; } catch (_) {}
+      try { arcadeState=null; arcadeResetModifiers?.(); } catch (_) {}
+      gameState='MENU';
       document.body.classList.remove('arcade-zone-active','battle-active');
-      ['view-arcade','view-shop','view-controls','view-ranking','view-account','pause-menu','game-over-menu','hud-overlay',
-       'room-modal','join-room-modal','multiplayer-options-modal','multiplayer-modal'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) { el.classList.add('hidden'); if (id.endsWith('-modal')) el.style.display = ''; }
+      ['view-arcade','view-shop','view-controls','view-ranking','view-account','view-daily','pause-menu','game-over-menu','hud-overlay',
+       'battle-intro-overlay','room-modal','join-room-modal','multiplayer-options-modal','multiplayer-modal'].forEach(id=>{
+        const el=document.getElementById(id);
+        if(el){el.classList.add('hidden');el.style.pointerEvents='';if(id.endsWith('-modal'))el.style.display='';}
       });
-      const home = document.getElementById('view-home');
-      if (home) home.classList.remove('hidden');
-      try { updateUserUI(); } catch (error) { console.warn('No se pudo refrescar el menú:', error); }
+      const home=document.getElementById('view-home');
+      if(home){home.classList.remove('hidden');home.style.display='';home.style.visibility='visible';home.style.opacity='1';home.style.pointerEvents='auto';}
+      try { updateUserUI(); } catch(e) { console.warn('No se pudo refrescar el menú:',e); }
       try { updateTouchControls(); updateNavbarState(); } catch (_) {}
     }
     function handleGameOver(winner) {
@@ -7478,7 +7473,8 @@ function applyRoomState(data) {
         else if (gameState === 'ARCADE_PAUSED') { drawArcadeGame(); }
         else { ctx.save(); try { drawStage(); } finally { ctx.restore(); } }
         if (gameState === 'PLAYING') {
-          try { ensureLocalCharacter(); } catch (ensureError) { console.warn('No se pudo refrescar el personaje local:', ensureError); }
+          // El personaje queda fijado al crear la partida. No leer el perfil en cada frame:
+          // una actualización de cuenta durante el combate no debe cambiar el luchador activo.
           if (isZombieMode && player1) updateZombieMode();
           else if (isRoomMatch === true && player1 && Array.isArray(window.roomFighters)) {
             const targets = window.roomFighters.filter(f => f.stocks > 0);
