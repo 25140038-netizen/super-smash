@@ -952,12 +952,12 @@ Guardar
         const result=await cloudApi('/api/profile',{method:'PUT',body:JSON.stringify({customAvatar:image,customAvatarSelected:true})});
         if(!result?.user)throw new Error('El servidor no confirmó el guardado. Recarga el juego e inténtalo otra vez.');
         if(!sessionManager.applyServerUser(result.user,false))throw new Error('La foto se guardó, pero no se pudo actualizar tu perfil. Recarga el juego.');
-        updateProfileAvatarDisplays();updateUserUI();alert('¡Tu foto se guardó y quedó equipada!');
+        updateProfileAvatarDisplays();updateUserUI();await renderRankingTable();alert('¡Tu foto se guardó y quedó equipada!');
       }catch(error){console.error('Error al subir foto personalizada:',error);alert(error?.message||'No se pudo guardar la foto.');}
       finally{if(objectUrl)URL.revokeObjectURL(objectUrl);if(input)input.value='';}
     }
-    async function equipCustomProfileAvatar(){const u=sessionManager.currentUser;if(!u?.customAvatar)return;try{const result=await cloudApi('/api/profile',{method:'PUT',body:JSON.stringify({customAvatarSelected:true})});if(!result?.user||!sessionManager.applyServerUser(result.user,false))throw new Error('No se pudo confirmar el equipamiento.');updateProfileAvatarDisplays();updateUserUI();closeProfileAvatarPicker();}catch(error){alert(error?.message||'No se pudo equipar la foto.');}}
-    async function deleteCustomProfileAvatar(){const u=sessionManager.currentUser;if(!u?.customAvatar)return;if(!confirm('¿Eliminar definitivamente tu foto personalizada por 20 gemas? Esta acción no se puede deshacer.'))return;try{const result=await cloudApi('/api/profile/avatar/custom/delete',{method:'POST',body:'{}'});if(!result?.user||!sessionManager.applyServerUser(result.user,false))throw new Error('No se pudo actualizar tu perfil.');updateProfileAvatarDisplays();updateUserUI();alert('Foto eliminada. Se descontaron 20 gemas.');}catch(error){alert(error?.message||'No se pudo eliminar la foto.');}}
+    async function equipCustomProfileAvatar(){const u=sessionManager.currentUser;if(!u?.customAvatar)return;try{const result=await cloudApi('/api/profile',{method:'PUT',body:JSON.stringify({customAvatarSelected:true})});if(!result?.user||!sessionManager.applyServerUser(result.user,false))throw new Error('No se pudo confirmar el equipamiento.');updateProfileAvatarDisplays();updateUserUI();await renderRankingTable();closeProfileAvatarPicker();}catch(error){alert(error?.message||'No se pudo equipar la foto.');}}
+    async function deleteCustomProfileAvatar(){const u=sessionManager.currentUser;if(!u?.customAvatar){alert('No hay una foto personalizada para eliminar.');return;}if(Number(u.gems||0)<20){alert('Necesitas 20 gemas para eliminar la foto. Tienes '+(Number(u.gems)||0)+'.');return;}if(!confirm('¿Eliminar definitivamente tu foto personalizada por 20 gemas? Esta acción no se puede deshacer.'))return;try{const result=await cloudApi('/api/profile/avatar/custom/delete',{method:'POST',body:'{}'});if(!result?.user)throw new Error('El servidor no confirmó la eliminación.');if(!sessionManager.applyServerUser(result.user,false))throw new Error('La foto se eliminó, pero no se pudo actualizar el perfil. Recarga el juego.');updateProfileAvatarDisplays();updateUserUI();await renderRankingTable();alert('Foto eliminada correctamente. Se descontaron 20 gemas.');}catch(error){console.error('Error al eliminar foto personalizada:',error);alert(error?.message||'No se pudo eliminar la foto.');}}
     window.purchaseCustomProfileAvatar=purchaseCustomProfileAvatar;window.uploadCustomProfileAvatar=uploadCustomProfileAvatar;window.equipCustomProfileAvatar=equipCustomProfileAvatar;
     // Este script aparece antes del modal en el HTML: los eventos se delegan desde document.
     (function bindProfileAvatarPickerEvents(){
@@ -980,13 +980,18 @@ Guardar
       },true);
       document.addEventListener('click',event=>{
         const avatarButton=event.target.closest?.('#profile-avatar-picker [data-profile-avatar]');
-        if(avatarButton&&!avatarButton.disabled){equipProfileAvatar(avatarButton.dataset.profileAvatar);return;}
         const actionButton=event.target.closest?.('#profile-avatar-picker [data-action]');
-        if(!actionButton)return;
+        const pressedButton=avatarButton||actionButton;
+        if(!pressedButton||pressedButton.disabled)return;
+        if(typeof pressedButton.animate==='function'){
+          pressedButton.animate([{transform:'scale(1)',filter:'brightness(1)'},{transform:'scale(.94)',filter:'brightness(1.35)'},{transform:'scale(1.025)',filter:'brightness(1.12)'},{transform:'scale(1)',filter:'brightness(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
+        }
+        if(avatarButton){event.preventDefault();event.stopImmediatePropagation();equipProfileAvatar(avatarButton.dataset.profileAvatar);return;}
+        event.preventDefault();event.stopImmediatePropagation();
         if(actionButton.dataset.action==='purchase-custom-avatar')purchaseCustomProfileAvatar();
         else if(actionButton.dataset.action==='equip-custom-avatar')equipCustomProfileAvatar();
         else if(actionButton.dataset.action==='delete-custom-avatar')deleteCustomProfileAvatar();
-      });
+      },true);
       document.addEventListener('change',event=>{
         if(event.target.matches?.('#profile-avatar-picker input[data-role="custom-avatar-file"]'))uploadCustomProfileAvatar(event);
       });
@@ -2623,7 +2628,7 @@ Guardar
           const nameSpan = document.createElement('span'); nameSpan.className = isUser ? 'text-cyan-300 font-extrabold' : 'text-slate-200';
           nameSpan.textContent = `${f.username}${isUser ? ' (Tú)' : ''}`;
           const nameContent=document.createElement('div');nameContent.className='flex items-center gap-2';
-          nameContent.appendChild(document.createRange().createContextualFragment(profileAvatarMarkup(f.avatarId,'w-8 h-8')));
+          nameContent.appendChild(document.createRange().createContextualFragment(profileAvatarMarkup(f.avatarId,'w-8 h-8',f.customAvatar||null)));
           nameContent.appendChild(nameSpan);nameCell.appendChild(nameContent);
           const rankCell = document.createElement('td'); rankCell.className = `py-3 px-4 text-xs font-semibold ${rankObj.color}`; rankCell.textContent = rankObj.name;
           const cupsCell = document.createElement('td'); cupsCell.className = 'py-3 px-4 text-right font-teko text-xl font-bold text-amber-400'; cupsCell.textContent = (Number(f.cups) || 0).toLocaleString();
@@ -8611,4 +8616,9 @@ document.addEventListener('DOMContentLoaded', function () {
 #battle-intro-overlay .intro-countdown{font-size:var(--ssi-intro-count-size,clamp(6rem,23vw,15rem)) !important;}
 #battle-intro-overlay .intro-name{font-size:var(--ssi-intro-name-size,clamp(1.45rem,4.4vw,3.5rem)) !important;}
 #battle-intro-overlay .intro-vs{font-size:var(--ssi-intro-vs-size,clamp(2rem,6vw,4.8rem)) !important;}
-</style>
+
+    @keyframes ssi-avatar-pop { 0%{transform:scale(1)} 45%{transform:scale(.94);filter:brightness(1.35)} 75%{transform:scale(1.025)} 100%{transform:scale(1)} }
+    #profile-avatar-picker [data-action], #profile-avatar-picker [data-profile-avatar] { transform-origin:center; -webkit-tap-highlight-color:transparent; transition:filter .18s ease, box-shadow .18s ease, border-color .18s ease; }
+    #profile-avatar-picker [data-action]:active, #profile-avatar-picker [data-profile-avatar]:active { filter:brightness(1.25); }
+    @media (prefers-reduced-motion: reduce) { #profile-avatar-picker [data-action], #profile-avatar-picker [data-profile-avatar] { transition:none; } }
+  </style>
