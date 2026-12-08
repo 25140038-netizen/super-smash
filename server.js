@@ -859,6 +859,26 @@ app.put('/api/profile', requireAuth, async (req, res) => {
 // Desbloqueo de foto personalizada. Las gemas se descuentan en una transacción.
 app.post('/api/profile/avatar/custom/purchase', requireAuth, async (req,res)=>{const client=await pool.connect();try{await client.query('BEGIN');const found=await client.query('SELECT id,username,profile,created_at,role FROM ssi_users WHERE id=$1 FOR UPDATE',[req.session.userId]);if(!found.rowCount){await client.query('ROLLBACK');return res.status(401).json({error:'Inicia sesión otra vez.'});}const row=found.rows[0],profile=safeProfile(row.profile);if(!profile.customAvatarUnlocked){if(row.role!=='admin'&&profile.gems<1000000){await client.query('ROLLBACK');return res.status(400).json({error:'Necesitas 1,000,000 gemas.'});}if(row.role!=='admin')profile.gems-=1000000;profile.customAvatarUnlocked=true;}const updated=await client.query('UPDATE ssi_users SET profile=$1::jsonb,updated_at=NOW() WHERE id=$2 RETURNING id,username,profile,created_at,role',[JSON.stringify(profile),req.session.userId]);await client.query('COMMIT');res.json({user:publicUser(updated.rows[0])});}catch(e){await client.query('ROLLBACK').catch(()=>{});jsonError(res,e);}finally{client.release();}});
 
+// Eliminar la foto personalizada por 20 gemas. La operación es atómica.
+app.post('/api/profile/avatar/custom/delete', requireAuth, async (req,res)=>{
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    const found=await client.query('SELECT id,username,profile,created_at,role FROM ssi_users WHERE id=$1 FOR UPDATE',[req.session.userId]);
+    if(!found.rowCount){await client.query('ROLLBACK');return res.status(401).json({error:'Inicia sesión otra vez.'});}
+    const row=found.rows[0],profile=safeProfile(row.profile);
+    if(!profile.customAvatar){await client.query('ROLLBACK');return res.status(400).json({error:'No tienes una foto personalizada guardada.'});}
+    if(profile.gems<20){await client.query('ROLLBACK');return res.status(400).json({error:'Necesitas 20 gemas para eliminar la foto.'});}
+    profile.gems-=20;
+    profile.customAvatar=null;
+    profile.customAvatarSelected=false;
+    const updated=await client.query('UPDATE ssi_users SET profile=$1::jsonb,updated_at=NOW() WHERE id=$2 RETURNING id,username,profile,created_at,role',[JSON.stringify(profile),req.session.userId]);
+    await client.query('COMMIT');
+    res.json({user:publicUser(updated.rows[0])});
+  }catch(e){await client.query('ROLLBACK').catch(()=>{});jsonError(res,e);}
+  finally{client.release();}
+});
+
 // Compras y equipamiento de accesorios: Neon es la fuente de verdad.
 app.post('/api/accessories/action', requireAuth, async (req, res) => {
   const action = String(req.body?.action || '');
