@@ -962,13 +962,27 @@ Guardar
     (function bindProfileAvatarPickerEvents(){
       if(document.documentElement.dataset.profileAvatarEvents==='true')return;
       document.documentElement.dataset.profileAvatarEvents='true';
+      // Captura primero el clic del selector para que otros manejadores del modal
+      // no lo cancelen antes de abrir el selector nativo del navegador.
+      document.addEventListener('click',event=>{
+        const chooseButton=event.target.closest?.('#profile-avatar-picker [data-action="choose-custom-avatar"]');
+        if(chooseButton){
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          const picker=document.getElementById('ssi-custom-avatar-file');
+          if(picker){
+            try{if(typeof picker.showPicker==='function')picker.showPicker();else picker.click();}
+            catch(error){picker.click();}
+          }
+          return;
+        }
+      },true);
       document.addEventListener('click',event=>{
         const avatarButton=event.target.closest?.('#profile-avatar-picker [data-profile-avatar]');
         if(avatarButton&&!avatarButton.disabled){equipProfileAvatar(avatarButton.dataset.profileAvatar);return;}
         const actionButton=event.target.closest?.('#profile-avatar-picker [data-action]');
         if(!actionButton)return;
         if(actionButton.dataset.action==='purchase-custom-avatar')purchaseCustomProfileAvatar();
-        else if(actionButton.dataset.action==='choose-custom-avatar'){const picker=document.getElementById('ssi-custom-avatar-file');if(picker)picker.click();}
         else if(actionButton.dataset.action==='equip-custom-avatar')equipCustomProfileAvatar();
       });
       document.addEventListener('change',event=>{
