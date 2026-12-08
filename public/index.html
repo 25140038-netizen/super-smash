@@ -90,6 +90,75 @@ visibility: visible;
 #view-home .max-w-xl { margin-top: 0 !important; margin-bottom: 0 !important; }
 }
 </style>
+<style id="ssi-tablet-screen-and-title-fix">
+/* Título y leyenda del juego: legibles también en tablet y pantallas intermedias. */
+#view-home>div>h1{
+  display:block;
+  width:100%;
+  max-width:100%;
+  font-size:clamp(2.65rem,7.2vw,5.6rem)!important;
+  line-height:.96!important;
+  letter-spacing:.035em!important;
+  padding:.06em .02em .12em;
+  color:#e0f2fe;
+  -webkit-text-fill-color:transparent;
+  background-image:linear-gradient(100deg,#67e8f9 0%,#f8fafc 43%,#93c5fd 68%,#22d3ee 100%);
+  background-clip:text;
+  -webkit-background-clip:text;
+  text-shadow:0 3px 0 rgba(3,30,55,.95),0 0 12px rgba(34,211,238,.42),0 0 28px rgba(59,130,246,.25);
+  overflow-wrap:normal;
+  text-wrap:balance;
+}
+#view-home>div>h1+p{
+  max-width:42rem;
+  margin-left:auto;
+  margin-right:auto;
+  color:#dbeafe!important;
+  font-size:clamp(.78rem,1.35vw,.96rem)!important;
+  line-height:1.55!important;
+  text-wrap:pretty;
+  text-shadow:0 1px 5px rgba(0,0,0,.95);
+}
+/* El panel de controles ocupa el ancho real y permite recorrer todo su contenido. */
+#view-controls{
+  min-width:0;
+  min-height:0;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  padding:clamp(.7rem,2.2vw,1.5rem)!important;
+  align-items:stretch;
+  justify-content:flex-start;
+}
+#view-controls>.max-w-3xl{
+  width:min(100%,58rem)!important;
+  max-width:58rem!important;
+  min-width:0;
+  flex:0 0 auto;
+  margin:0 auto!important;
+  padding-bottom:max(1.25rem,env(safe-area-inset-bottom,0px));
+}
+#view-controls .glass-panel,
+#view-controls .ctrl-panel,
+#view-controls .grid{min-width:0;max-width:100%;}
+#view-controls button{min-width:0;white-space:normal;}
+@media (min-width:641px) and (max-width:1100px){
+  #view-home>div{width:min(100%,46rem)!important;max-width:46rem!important;}
+  #view-home>div>h1{font-size:clamp(3.2rem,7vw,5.2rem)!important;line-height:.98!important;}
+  #view-controls>.max-w-3xl{width:100%!important;max-width:54rem!important;}
+  #view-controls{padding:1rem!important;}
+}
+@media (max-width:640px){
+  #view-home>div>h1{font-size:clamp(2.35rem,10vw,3.5rem)!important;line-height:.98!important;}
+  #view-home>div>h1+p{font-size:.78rem!important;line-height:1.45!important;}
+  #view-controls>.max-w-3xl{width:100%!important;max-width:100%!important;}
+}
+@media(prefers-reduced-motion:reduce){
+  #view-home>div>h1{scroll-behavior:auto;}
+}
+</style>
 <style id="avatar-discovery-styles">
 .avatar-discovery-button{animation:avatarDiscoveryPulse 2s ease-in-out infinite;}
 .avatar-discovery-button::after{content:"";position:absolute;inset:-5px;border:2px solid rgba(232,121,249,.75);border-radius:1.15rem;animation:avatarDiscoveryRing 2s ease-out infinite;pointer-events:none;}
