@@ -1269,8 +1269,8 @@ app.post('/api/daily/wheel/spin', requireAuth, async(req,res)=>{
 
 app.get('/api/ranking', requireAuth, async (_req, res) => {
   try {
-    const result = await pool.query(`SELECT username, COALESCE((profile->>'cups')::bigint, 0) AS cups, CASE WHEN profile->>'selectedAvatar' = ANY($1::text[]) THEN profile->>'selectedAvatar' ELSE NULL END AS "avatarId" FROM ssi_users ORDER BY COALESCE((profile->>'cups')::bigint, 0) DESC, username_key ASC LIMIT 50`, [PROFILE_AVATAR_IDS]);
-    res.json({ ranking: result.rows.map(row => ({ username: row.username, cups: Number(row.cups) || 0, avatarId: row.avatarId })) });
+    const result = await pool.query(`SELECT username, COALESCE((profile->>'cups')::bigint, 0) AS cups, CASE WHEN profile->>'selectedAvatar' = ANY($1::text[]) AND profile->>'customAvatarSelected' IS DISTINCT FROM 'true' THEN profile->>'selectedAvatar' ELSE NULL END AS "avatarId", CASE WHEN profile->>'customAvatarSelected' = 'true' AND profile->>'customAvatarUnlocked' = 'true' THEN profile->>'customAvatar' ELSE NULL END AS "customAvatar" FROM ssi_users ORDER BY COALESCE((profile->>'cups')::bigint, 0) DESC, username_key ASC LIMIT 50`, [PROFILE_AVATAR_IDS]);
+    res.json({ ranking: result.rows.map(row => ({ username: row.username, cups: Number(row.cups) || 0, avatarId: row.avatarId, customAvatar: row.customAvatar || null })) });
   } catch (error) { jsonError(res, error); }
 });
 
