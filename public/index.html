@@ -911,7 +911,7 @@ Guardar
       const home=document.getElementById('home-profile-avatar');if(home)home.innerHTML=profileAvatarMarkup(user.selectedAvatar,'w-16 h-16',customSelected?user.customAvatar:null);
       const label=document.getElementById('account-avatar-equipped');if(label)label.textContent=customSelected?'Equipada: Tu foto':a?`Equipada: ${a.name}`:'Sin foto equipada';
       const grid=document.getElementById('account-avatar-grid');if(grid)grid.innerHTML=PROFILE_AVATARS.map(v=>{const owned=(user.unlockedAvatars||[]).includes(v.id),selected=!customSelected&&user.selectedAvatar===v.id;return `<button type="button" ${owned?`data-profile-avatar="${v.id}"`: 'disabled'} class="rounded-xl border ${selected?'border-amber-300 bg-amber-500/15':'border-slate-700 bg-slate-900/80'} p-2 text-center ${owned?'hover:border-cyan-300':'opacity-50'}"><span class="mx-auto mb-1 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${v.tone} text-2xl">${v.emoji}</span><span class="block text-[11px] font-bold text-white">${v.name}</span><span class="block text-[9px] ${owned?'text-emerald-300':'text-slate-500'}">${selected?'EQUIPADA':owned?'CONSEGUIDA':'BLOQUEADA'}</span></button>`;}).join('');
-      const customBox=document.getElementById('custom-avatar-status');if(customBox)customBox.innerHTML=user.customAvatarUnlocked?`<div class="flex items-center gap-3 rounded-xl border border-fuchsia-400/40 bg-slate-900/70 p-2">${user.customAvatar?profileAvatarMarkup(null,'w-12 h-12',user.customAvatar):'<span class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">🖼️</span>'}<div class="min-w-0 flex-1"><div class="text-xs font-black text-white">Tu foto personalizada</div><div class="text-[10px] text-slate-400">${customSelected?'EQUIPADA':'Elige una imagen de tu dispositivo'}</div></div>${user.customAvatar?'<button type="button" data-action="equip-custom-avatar" class="rounded-lg bg-fuchsia-600 px-3 py-2 text-[10px] font-black">EQUIPAR</button>':''}</div><button type="button" data-action="choose-custom-avatar" class="mt-2 block w-full rounded-xl border border-fuchsia-400/40 p-3 text-center text-xs font-black text-fuchsia-200 hover:bg-fuchsia-500/10">📁 ELEGIR IMAGEN DEL DISPOSITIVO</button><input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" data-role="custom-avatar-file">`:`<div class="rounded-xl border border-fuchsia-400/30 bg-slate-900/70 p-3 text-center"><div class="text-sm font-black text-fuchsia-200">🖼️ Foto personalizada</div><p class="my-1 text-[10px] text-slate-300">Usa una foto de tu dispositivo como avatar.</p><p class="mb-2 text-sm font-black text-fuchsia-200">PRECIO: 1,000,000 GEMAS 💎</p><button type="button" data-action="purchase-custom-avatar" class="w-full rounded-lg bg-gradient-to-r from-fuchsia-600 to-violet-600 px-3 py-2 text-xs font-black text-white">DESBLOQUEAR · 1,000,000 💎</button><p class="mt-1 text-[9px] text-slate-500">Tienes ${Number(user.gems)||0} gemas</p></div>`;
+      const customBox=document.getElementById('custom-avatar-status');if(customBox)customBox.innerHTML=user.customAvatarUnlocked?`<div class="flex items-center gap-3 rounded-xl border border-fuchsia-400/40 bg-slate-900/70 p-2">${user.customAvatar?profileAvatarMarkup(null,'w-12 h-12',user.customAvatar):'<span class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">🖼️</span>'}<div class="min-w-0 flex-1"><div class="text-xs font-black text-white">Tu foto personalizada</div><div class="text-[10px] text-slate-400">${customSelected?'EQUIPADA':'Elige una imagen de tu dispositivo'}</div></div>${user.customAvatar?'<button type="button" data-action="equip-custom-avatar" class="rounded-lg bg-fuchsia-600 px-3 py-2 text-[10px] font-black">EQUIPAR</button>':''}</div><label class="relative mt-2 block w-full cursor-pointer overflow-hidden rounded-xl border border-fuchsia-400/40 p-3 text-center text-xs font-black text-fuchsia-200 hover:bg-fuchsia-500/10">📁 ELEGIR IMAGEN DEL DISPOSITIVO<input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-role="custom-avatar-file" aria-label="Elegir foto de perfil"></label>`:`<div class="rounded-xl border border-fuchsia-400/30 bg-slate-900/70 p-3 text-center"><div class="text-sm font-black text-fuchsia-200">🖼️ Foto personalizada</div><p class="my-1 text-[10px] text-slate-300">Usa una foto de tu dispositivo como avatar.</p><p class="mb-2 text-sm font-black text-fuchsia-200">PRECIO: 1,000,000 GEMAS 💎</p><button type="button" data-action="purchase-custom-avatar" class="w-full rounded-lg bg-gradient-to-r from-fuchsia-600 to-violet-600 px-3 py-2 text-xs font-black text-white">DESBLOQUEAR · 1,000,000 💎</button><p class="mt-1 text-[9px] text-slate-500">Tienes ${Number(user.gems)||0} gemas</p></div>`;
     }
     function openProfileAvatarPicker(){
       if(!sessionManager.currentUser)return;
@@ -933,7 +933,9 @@ Guardar
       if(!file)return;
       if(!u?.customAvatarUnlocked){alert('Primero desbloquea tu foto personalizada por 1,000,000 gemas.');input.value='';return;}
       if(!sessionManager.authenticated||sessionManager.isGuest){alert('Inicia sesión con una cuenta para guardar tu foto.');input.value='';return;}
-      if(!/^image\/(jpeg|png|webp)$/.test(file.type)){alert('Elige una imagen JPG, PNG o WEBP.');input.value='';return;}
+      const fileName=String(file.name||'').toLowerCase();
+      const validImageType=/^image\/(jpeg|png|webp)$/.test(file.type)||/\.(jpe?g|png|webp)$/.test(fileName);
+      if(!validImageType){alert('Elige una imagen JPG, PNG o WEBP.');input.value='';return;}
       if(file.size>8*1024*1024){alert('La imagen debe pesar menos de 8 MB.');input.value='';return;}
       let objectUrl=null;
       try{
@@ -967,7 +969,6 @@ Guardar
         if(!actionButton)return;
         if(actionButton.dataset.action==='purchase-custom-avatar')purchaseCustomProfileAvatar();
         else if(actionButton.dataset.action==='equip-custom-avatar')equipCustomProfileAvatar();
-        else if(actionButton.dataset.action==='choose-custom-avatar')document.querySelector('#profile-avatar-picker input[data-role="custom-avatar-file"]')?.click();
       });
       document.addEventListener('change',event=>{
         if(event.target.matches?.('#profile-avatar-picker input[data-role="custom-avatar-file"]'))uploadCustomProfileAvatar(event);
@@ -1988,8 +1989,7 @@ Guardar
         }
         if (view) view.classList.toggle('hidden', t !== tabId);
       });
-      try { if (audio && typeof audio.init === 'function') audio.init(); }
-      catch (error) { console.warn('Audio no disponible; navegación continúa:', error); }
+      // El audio se inicializa al comenzar una partida o tras una interacción del usuario.
       try {
         if (tabId === 'shop') { showShopMenu(); renderShopGrid(); const menu=document.getElementById('shop-menu'); const section=document.getElementById('shop-section'); if(menu) menu.classList.remove('hidden'); if(section) section.classList.add('hidden'); }
         if (tabId === 'controls') {
