@@ -8291,6 +8291,10 @@ pointer-events: none !important;
 </script>
 <div id="ssi-admin-overlay" aria-hidden="true"><section id="ssi-admin-panel" role="dialog" aria-modal="true" aria-labelledby="ssi-admin-title">
 <div class="flex items-center justify-between gap-3 mb-4"><div><p class="text-xs tracking-[.25em] text-cyan-300 font-black">SUPER SMASH ISLAND</p><h2 id="ssi-admin-title" class="text-3xl font-black font-teko text-white">CENTRO DE ADMINISTRACIÓN</h2></div><button type="button" onclick="closeSSIAdmin()" class="rounded-xl bg-slate-800 border border-slate-600 px-4 py-2 text-white">Cerrar ✕</button></div>
+<div id="ssi-admin-tabs" class="hidden grid grid-cols-2 gap-2 mb-4">
+ <button id="ssi-admin-tab-home" type="button" class="rounded-xl border border-cyan-400 bg-cyan-600/20 px-4 py-3 font-black text-cyan-100">INICIO</button>
+ <button id="ssi-admin-tab-suggestions" type="button" class="rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 font-black text-slate-300">RECOMENDACIONES</button>
+</div>
 <div id="ssi-admin-content" class="space-y-4"><p class="text-slate-300">Comprobando permisos...</p></div>
 </section></div><script>
 (function(){
@@ -8306,12 +8310,62 @@ pointer-events: none !important;
   show();content.innerHTML='<p class="text-slate-300">Verificando permisos con el servidor...</p>';
   try{
    const status=await api('/api/admin/status');
-   if(status.isAdmin){await loadOverview();return;}
+   if(status.isAdmin){
+    const tabs=document.getElementById('ssi-admin-tabs');
+    if(tabs)tabs.classList.remove('hidden');
+    const homeTab=document.getElementById('ssi-admin-tab-home');
+    const suggestionsTab=document.getElementById('ssi-admin-tab-suggestions');
+    if(homeTab)homeTab.onclick=()=>{setAdminTab('home');loadOverview();};
+    if(suggestionsTab)suggestionsTab.onclick=()=>{setAdminTab('suggestions');loadSuggestions();};
+    setAdminTab('home');
+    await loadOverview();return;
+   }
    if(status.canClaim){content.innerHTML=`<div class="rounded-xl border border-amber-500/40 bg-amber-950/30 p-4"><h3 class="text-xl font-bold text-amber-300">Activar mi cuenta como administrador</h3><p class="text-sm text-slate-300 mt-1">Esta opción solo funciona si todavía no existe ningún administrador. Necesitas la clave privada que configurarás en Render.</p><label class="block text-xs text-slate-300 mt-4 mb-1" for="ssi-admin-setup-key">Clave de activación</label><input id="ssi-admin-setup-key" type="password" autocomplete="off" class="w-full rounded-xl bg-slate-950 border border-slate-600 p-3 text-white" placeholder="Pega tu clave privada"><button id="ssi-admin-claim" class="mt-3 w-full rounded-xl bg-cyan-600 hover:bg-cyan-500 p-3 font-bold text-white">Convertir esta cuenta en admin</button><p id="ssi-admin-msg" class="text-sm mt-3 text-rose-300"></p></div>`;
     document.getElementById('ssi-admin-claim').onclick=claimAdmin;
-   }else{content.innerHTML='<p class="text-slate-300">Esta cuenta no es administradora y el espacio de administrador ya fue asignado o falta configurar la clave privada en Render.</p>';}
+   }else{renderSuggestionForm();}
   }catch(e){content.innerHTML='<p class="text-rose-300">'+esc(e.message)+'</p>';}
  };
+ function setAdminTab(tab){
+  const home=document.getElementById('ssi-admin-tab-home');
+  const suggestions=document.getElementById('ssi-admin-tab-suggestions');
+  if(!home||!suggestions)return;
+  const active='rounded-xl border border-cyan-400 bg-cyan-600/20 px-4 py-3 font-black text-cyan-100';
+  const inactive='rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 font-black text-slate-300';
+  home.className=tab==='home'?active:inactive;
+  suggestions.className=tab==='suggestions'?active:inactive;
+ }
+ function renderSuggestionForm(){
+  const tabs=document.getElementById('ssi-admin-tabs');
+  if(tabs)tabs.classList.add('hidden');
+  content.innerHTML='<section class="rounded-2xl border border-cyan-400/30 bg-slate-900 p-4 sm:p-6"><div class="mb-4"><p class="text-xs font-black tracking-[.25em] text-cyan-300">TU VOZ PUEDE MEJORAR EL JUEGO</p><h3 class="mt-1 text-2xl font-black text-white">SUGERENCIAS AL CREADOR</h3><p class="mt-2 text-sm text-slate-300">Escribe una idea, reporte o recomendación. Tu nombre de cuenta se enviará junto con el mensaje para que el creador sepa quién lo mandó.</p></div><label for="ssi-player-suggestion" class="mb-2 block text-sm font-bold text-slate-200">Tu mensaje</label><textarea id="ssi-player-suggestion" maxlength="2000" rows="7" class="w-full resize-y rounded-xl border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-cyan-400" placeholder="Escribe aquí lo que te gustaría que cambiara o se agregara..."></textarea><div class="mt-2 flex items-center justify-between gap-3"><span id="ssi-suggestion-count" class="text-xs text-slate-500">0 / 2000</span><button id="ssi-send-suggestion" type="button" class="rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-5 py-3 font-black text-white">ENVIAR SUGERENCIA</button></div><p id="ssi-suggestion-status" class="mt-3 text-sm" role="status" aria-live="polite"></p></section>';
+  const input=document.getElementById('ssi-player-suggestion');
+  const count=document.getElementById('ssi-suggestion-count');
+  const button=document.getElementById('ssi-send-suggestion');
+  const status=document.getElementById('ssi-suggestion-status');
+  input.addEventListener('input',()=>{count.textContent=input.value.length+' / 2000';});
+  button.onclick=async()=>{
+   const message=input.value.trim();
+   if(!message){status.textContent='Escribe tu sugerencia primero.';status.className='mt-3 text-sm text-amber-300';return;}
+   button.disabled=true;button.textContent='ENVIANDO...';
+   try{
+    await api('/api/suggestions',{method:'POST',body:JSON.stringify({message})});
+    input.value='';count.textContent='0 / 2000';
+    status.textContent='¡Sugerencia enviada! Gracias por ayudar a mejorar Super Smash Island.';
+    status.className='mt-3 text-sm text-emerald-300';
+   }catch(error){status.textContent=error.message;status.className='mt-3 text-sm text-rose-300';}
+   finally{button.disabled=false;button.textContent='ENVIAR SUGERENCIA';}
+  };
+ }
+ async function loadSuggestions(){
+  setAdminTab('suggestions');
+  content.innerHTML='<p class="text-slate-300">Cargando recomendaciones...</p>';
+  try{
+   const data=await api('/api/admin/suggestions');
+   const items=data.suggestions||[];
+   content.innerHTML='<div class="flex items-center justify-between gap-2"><div><h3 class="text-xl font-black text-white">Recomendaciones recibidas</h3><p class="text-xs text-slate-400">'+items.length+' mensajes recientes (máximo 300)</p></div><button id="ssi-suggestions-refresh" class="rounded-lg bg-slate-700 px-3 py-2 text-sm text-white">Actualizar</button></div><div class="mt-3 space-y-3">'+(items.map(item=>'<article class="rounded-xl border border-slate-700 bg-slate-900 p-4"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-cyan-200">'+esc(item.username)+'</strong><time class="text-xs text-slate-500">'+new Date(item.created_at).toLocaleString('es-MX')+'</time></div><p class="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">'+esc(item.message)+'</p></article>').join('')||'<p class="rounded-xl border border-slate-700 p-5 text-center text-slate-400">Todavía no hay recomendaciones.</p>')+'</div>';
+   document.getElementById('ssi-suggestions-refresh').onclick=loadSuggestions;
+  }catch(error){content.innerHTML='<p class="text-rose-300">'+esc(error.message)+'</p>';}
+ }
  async function claimAdmin(){const key=document.getElementById('ssi-admin-setup-key')?.value||'';const msg=document.getElementById('ssi-admin-msg');const btn=document.getElementById('ssi-admin-claim');if(btn)btn.disabled=true;try{await api('/api/admin/claim',{method:'POST',body:JSON.stringify({setupKey:key})});sessionManager.currentUser.isAdmin=true;await loadOverview();}catch(e){if(msg)msg.textContent=e.message;}finally{if(btn)btn.disabled=false;}}
  async function loadOverview(){
   content.innerHTML='<p class="text-slate-300">Cargando cuentas...</p>';
