@@ -674,8 +674,22 @@ app.post('/api/suggestions', requireAuth, authLimiter, async (req, res) => {
 
 app.get('/api/admin/suggestions', requireAdmin, async (_req, res) => {
   try {
-    const result = await pool.query('SELECT id, username, message, created_at FROM ssi_suggestions ORDER BY created_at DESC LIMIT 300');
+    const result = await pool.query('SELECT id, username, message, created_at, is_pinned FROM ssi_suggestions ORDER BY is_pinned DESC, created_at DESC LIMIT 300');
     res.json({ suggestions: result.rows });
+  } catch (error) { jsonError(res, error); }
+});
+
+app.post('/api/admin/suggestions/:id/pin', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Comentario no válido.' });
+  const pinned = req.body?.pinned === true;
+  try {
+    const result = await pool.query(
+      'UPDATE ssi_suggestions SET is_pinned=$2 WHERE id=$1 RETURNING id, is_pinned',
+      [id, pinned]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'No se encontró el comentario.' });
+    res.json({ ok: true, suggestion: result.rows[0] });
   } catch (error) { jsonError(res, error); }
 });
 
@@ -1363,6 +1377,7 @@ async function initializeDatabase() {
       message TEXT NOT NULL CHECK (char_length(message) BETWEEN 1 AND 2000),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE ssi_suggestions ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE;
     CREATE INDEX IF NOT EXISTS ssi_suggestions_created_idx ON ssi_suggestions(created_at DESC);
     CREATE TABLE IF NOT EXISTS ssi_admin_logs (
       id BIGSERIAL PRIMARY KEY,
