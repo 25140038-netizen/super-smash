@@ -8358,12 +8358,19 @@ pointer-events: none !important;
  }
  async function loadSuggestions(){
   setAdminTab('suggestions');
-  content.innerHTML='<p class="text-slate-300">Cargando recomendaciones...</p>';
+  content.innerHTML='<p class="text-slate-300">Cargando comentarios...</p>';
   try{
    const data=await api('/api/admin/suggestions');
    const items=data.suggestions||[];
-   content.innerHTML='<div class="flex items-center justify-between gap-2"><div><h3 class="text-xl font-black text-white">Recomendaciones recibidas</h3><p class="text-xs text-slate-400">'+items.length+' mensajes recientes (máximo 300)</p></div><button id="ssi-suggestions-refresh" class="rounded-lg bg-slate-700 px-3 py-2 text-sm text-white">Actualizar</button></div><div class="mt-3 space-y-3">'+(items.map(item=>'<article class="rounded-xl border border-slate-700 bg-slate-900 p-4"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-cyan-200">'+esc(item.username)+'</strong><time class="text-xs text-slate-500">'+new Date(item.created_at).toLocaleString('es-MX')+'</time></div><p class="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">'+esc(item.message)+'</p></article>').join('')||'<p class="rounded-xl border border-slate-700 p-5 text-center text-slate-400">Todavía no hay recomendaciones.</p>')+'</div>';
+   content.innerHTML='<div class="flex items-center justify-between gap-2"><div><h3 class="text-xl font-black text-white">Comentarios y recomendaciones</h3><p class="text-xs text-slate-400">'+items.filter(x=>x.is_pinned).length+' anclados · '+items.length+' mensajes recientes (máximo 300)</p></div><button id="ssi-suggestions-refresh" class="rounded-lg bg-slate-700 px-3 py-2 text-sm text-white">Actualizar</button></div><div class="mt-3 space-y-3">'+(items.map(item=>'<article class="rounded-xl border '+(item.is_pinned?'border-amber-400/70 bg-amber-950/20':'border-slate-700 bg-slate-900')+' p-4"><div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2"><strong class="text-cyan-200">'+esc(item.username)+'</strong>'+(item.is_pinned?'<span class="rounded-full bg-amber-500/20 px-2 py-1 text-[10px] font-black text-amber-200">📌 ANCLADO</span>':'')+'</div><time class="text-xs text-slate-500">'+new Date(item.created_at).toLocaleString('es-MX')+'</time></div><p class="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">'+esc(item.message)+'</p><button type="button" data-pin-suggestion="'+esc(item.id)+'" data-pinned="'+(item.is_pinned?'1':'0')+'" class="mt-3 rounded-lg '+(item.is_pinned?'bg-slate-700 text-slate-200':'bg-amber-600 text-white')+' px-3 py-2 text-xs font-black">'+(item.is_pinned?'DESANCLAR':'📌 ANCLAR ARRIBA')+'</button></article>').join('')||'<p class="rounded-xl border border-slate-700 p-5 text-center text-slate-400">Todavía no hay comentarios.</p>')+'</div>';
    document.getElementById('ssi-suggestions-refresh').onclick=loadSuggestions;
+   content.querySelectorAll('[data-pin-suggestion]').forEach(button=>button.onclick=async()=>{
+    const id=button.dataset.pinSuggestion;
+    const pinned=button.dataset.pinned!=='1';
+    button.disabled=true;
+    try{await api('/api/admin/suggestions/'+encodeURIComponent(id)+'/pin',{method:'POST',body:JSON.stringify({pinned})});await loadSuggestions();}
+    catch(error){button.disabled=false;alert('No se pudo actualizar el anclaje: '+error.message);}
+   });
   }catch(error){content.innerHTML='<p class="text-rose-300">'+esc(error.message)+'</p>';}
  }
  async function claimAdmin(){const key=document.getElementById('ssi-admin-setup-key')?.value||'';const msg=document.getElementById('ssi-admin-msg');const btn=document.getElementById('ssi-admin-claim');if(btn)btn.disabled=true;try{await api('/api/admin/claim',{method:'POST',body:JSON.stringify({setupKey:key})});sessionManager.currentUser.isAdmin=true;await loadOverview();}catch(e){if(msg)msg.textContent=e.message;}finally{if(btn)btn.disabled=false;}}
@@ -8425,14 +8432,14 @@ pointer-events: none !important;
   const target=adminUsers.find(u=>u.id===selectedAdminUserId);
   if(!target)return;
   const avatarNames={fox:'Zorro',wolf:'Lobo',dragon:'Dragón',tiger:'Tigre',robot:'Robot',ghost:'Fantasma',crown:'Corona',alien:'Alien',skull:'Calavera',phoenix:'Fénix',shark:'Tiburón',unicorn:'Unicornio'};
-  content.innerHTML=\`<div class="space-y-4">
+  content.innerHTML=`<div class="space-y-4">
    <button id="ssi-admin-back" class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-bold text-white">← Volver a cuentas</button>
    <section class="rounded-2xl border border-cyan-500/40 bg-slate-900 p-4 space-y-4">
-    <div><p class="text-[10px] tracking-widest font-black text-cyan-300">GESTIÓN INDIVIDUAL DE CUENTA</p><h3 class="text-2xl font-black text-white">\${esc(target.username)}</h3><p class="text-xs text-slate-400">ID: \${esc(target.id)}</p>\${target.isAdmin?'<p class="mt-2 text-xs text-amber-300">Cuenta administradora: el bloqueo y la eliminación están protegidos.</p>':''}</div>
+    <div><p class="text-[10px] tracking-widest font-black text-cyan-300">GESTIÓN INDIVIDUAL DE CUENTA</p><h3 class="text-2xl font-black text-white">${esc(target.username)}</h3><p class="text-xs text-slate-400">ID: ${esc(target.id)}</p>${target.isAdmin?'<p class="mt-2 text-xs text-amber-300">Cuenta administradora: el bloqueo y la eliminación están protegidos.</p>':''}</div>
     <div class="grid grid-cols-3 gap-2 text-center text-xs">
-     <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Copas</span><strong class="block text-amber-300">\${Number(target.cups||0).toLocaleString('es-MX')}</strong></div>
-     <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Monedas</span><strong class="block text-yellow-300">\${Number(target.coins||0).toLocaleString('es-MX')}</strong></div>
-     <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Gemas</span><strong class="block text-fuchsia-300">\${Number(target.gems||0).toLocaleString('es-MX')}</strong></div>
+     <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Copas</span><strong class="block text-amber-300">${Number(target.cups||0).toLocaleString('es-MX')}</strong></div>
+     <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Monedas</span><strong class="block text-yellow-300">${Number(target.coins||0).toLocaleString('es-MX')}</strong></div>
+     <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Gemas</span><strong class="block text-fuchsia-300">${Number(target.gems||0).toLocaleString('es-MX')}</strong></div>
     </div>
     <div class="border-t border-slate-700 pt-3 space-y-3">
      <h4 class="font-black text-white">Ajustar recursos y estadísticas</h4>
@@ -8447,23 +8454,23 @@ pointer-events: none !important;
     </div>
     <div class="border-t border-slate-700 pt-3 space-y-2">
      <h4 class="font-black text-white">Perfil y contenido</h4>
-     <div class="flex gap-2"><select id="ssi-admin-avatar" class="min-w-0 flex-1 rounded-lg bg-slate-950 border border-slate-700 p-2 text-white">\${Object.entries(avatarNames).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select><button id="ssi-admin-give-avatar" class="rounded-lg bg-violet-700 hover:bg-violet-600 px-3 py-2 text-xs font-black text-white">REGALAR FOTO</button></div>
+     <div class="flex gap-2"><select id="ssi-admin-avatar" class="min-w-0 flex-1 rounded-lg bg-slate-950 border border-slate-700 p-2 text-white">${Object.entries(avatarNames).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select><button id="ssi-admin-give-avatar" class="rounded-lg bg-violet-700 hover:bg-violet-600 px-3 py-2 text-xs font-black text-white">REGALAR FOTO</button></div>
      <button id="ssi-admin-unlock-player" class="w-full rounded-xl bg-emerald-700 hover:bg-emerald-600 px-4 py-3 font-black text-white">DESBLOQUEAR TODO: personajes, accesorios, mapas y fotos</button>
     </div>
     <div class="border-t border-slate-700 pt-3 space-y-3">
      <h4 class="font-black text-rose-200">Control de cuenta</h4>
-     <p class="text-xs text-slate-400">\${target.lockedUntil?'Bloqueada hasta: '+new Date(target.lockedUntil).toLocaleString('es-MX'):'Esta cuenta no tiene bloqueo activo.'}</p>
+     <p class="text-xs text-slate-400">${target.lockedUntil?'Bloqueada hasta: '+new Date(target.lockedUntil).toLocaleString('es-MX'):'Esta cuenta no tiene bloqueo activo.'}</p>
      <div class="grid grid-cols-2 gap-2">
       <label class="text-xs text-slate-300">Bloquear por días (1 a 365)<input id="ssi-admin-lock-days" type="number" min="1" max="365" value="3" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
       <label class="text-xs text-slate-300">Motivo (opcional)<input id="ssi-admin-lock-reason" maxlength="300" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white" placeholder="Motivo del bloqueo"></label>
      </div>
-     <button id="ssi-admin-lock-player" \${target.isAdmin?'disabled':''} class="w-full rounded-xl border border-rose-500/60 bg-rose-950/60 px-4 py-3 font-black text-rose-200 disabled:opacity-40">BLOQUEAR CUENTA</button>
-     <button id="ssi-admin-unlock-account" \${target.isAdmin||!target.lockedUntil?'disabled':''} class="w-full rounded-xl bg-slate-700 px-4 py-3 font-bold text-white disabled:opacity-40">QUITAR BLOQUEO</button>
-     \${target.isAdmin?'<p class="text-xs text-amber-300">No se puede bloquear ni eliminar una cuenta administradora.</p>':'<button id="ssi-admin-delete-player" class="w-full rounded-xl border border-rose-500/60 bg-rose-950/50 hover:bg-rose-900 px-4 py-3 font-black text-rose-200">ELIMINAR CUENTA DE JUGADOR</button>'}
+     <button id="ssi-admin-lock-player" ${target.isAdmin?'disabled':''} class="w-full rounded-xl border border-rose-500/60 bg-rose-950/60 px-4 py-3 font-black text-rose-200 disabled:opacity-40">BLOQUEAR CUENTA</button>
+     <button id="ssi-admin-unlock-account" ${target.isAdmin||!target.lockedUntil?'disabled':''} class="w-full rounded-xl bg-slate-700 px-4 py-3 font-bold text-white disabled:opacity-40">QUITAR BLOQUEO</button>
+     ${target.isAdmin?'<p class="text-xs text-amber-300">No se puede bloquear ni eliminar una cuenta administradora.</p>':'<button id="ssi-admin-delete-player" class="w-full rounded-xl border border-rose-500/60 bg-rose-950/50 hover:bg-rose-900 px-4 py-3 font-black text-rose-200">ELIMINAR CUENTA DE JUGADOR</button>'}
     </div>
     <p id="ssi-admin-player-msg" class="text-sm text-emerald-300" role="status"></p>
    </section>
-  </div>\`;
+  </div>`;
   document.getElementById('ssi-admin-back').onclick=()=>{selectedAdminUserId=null;loadOverview();};
   const report=(message,isError=false)=>{const el=document.getElementById('ssi-admin-player-msg');if(el){el.textContent=message;el.className='text-sm '+(isError?'text-rose-300':'text-emerald-300');}};
   document.getElementById('ssi-admin-apply-rewards').onclick=async()=>{
