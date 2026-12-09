@@ -5199,12 +5199,25 @@ function startRoomMatch() {
     charId: p.charId,
     accessories: p.accessories || [], avatarId:p.avatarId||null
   }));
-  if (roomMqtt && roomMqtt.connected) {
-    roomMqtt.publish(ROOM_TOPIC, JSON.stringify({ type: 'ROOM_START', code: roomCode, players: playersInfo }));
+  const startCode = roomCode;
+  const startPacket = { type: 'ROOM_START', code: startCode, players: playersInfo, startAt: Date.now() };
+  // Repetir el aviso unos segundos por MQTT y por P2P: si un paquete se pierde,
+  // los clientes que sigan en la sala recibirán otro. startRoomGame es idempotente.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    setTimeout(() => {
+      if (roomCode !== startCode) return;
+      if (roomMqtt && roomMqtt.connected) {
+        try { roomMqtt.publish(ROOM_TOPIC, JSON.stringify(startPacket), { qos: 1, retain: false }); }
+        catch (error) { console.warn('No se pudo reenviar ROOM_START por MQTT:', error); }
+      }
+      roomConns.forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send({ ...startPacket }); }
+          catch (error) { console.warn('No se pudo reenviar ROOM_START por P2P:', error); }
+        }
+      });
+    }, attempt * 700);
   }
-  roomConns.forEach(conn => {
-    if (conn.open) conn.send({ type: 'ROOM_START', players: playersInfo });
-  });
   startRoomGame(playersInfo);
 }
 function startRoomGame(playersInfo) {
