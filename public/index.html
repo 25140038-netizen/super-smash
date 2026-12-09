@@ -8302,6 +8302,8 @@ pointer-events: none !important;
  let adminUsers=[];
  let selectedAdminUserId=null;
  function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+ function accountDate(value){if(!value)return 'Fecha no disponible';const date=new Date(value);return Number.isNaN(date.getTime())?'Fecha no disponible':date.toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});}
+
  function show(){overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');}
  window.closeSSIAdmin=function(){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');};
  async function api(path,opts={}){return cloudApi(path,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});}
@@ -8395,6 +8397,7 @@ pointer-events: none !important;
     <div><strong class="text-white">${esc(u.username)}</strong> ${u.isAdmin?'<span class="text-xs text-amber-300">ADMIN</span>':''}
      <div class="text-xs text-slate-400">${Number(u.coins).toLocaleString('es-MX')} monedas · ${Number(u.cups||0).toLocaleString('es-MX')} copas · ${Number(u.gems||0).toLocaleString('es-MX')} gemas</div>
      <div class="text-[11px] text-slate-500">${u.characters} personajes · ${Number(u.wins||0)} victorias</div>
+     <div class="text-[11px] text-cyan-200/80">Creada: ${esc(accountDate(u.createdAt))}</div>
     </div>
     <button data-manage="${esc(u.id)}" class="rounded-lg bg-cyan-700 hover:bg-cyan-600 px-3 py-2 text-xs font-bold text-white">Gestionar cuenta</button>
    </div>`).join('')||'<p class="p-4 text-slate-400">No hay cuentas.</p>'}</div>
@@ -8413,7 +8416,7 @@ pointer-events: none !important;
      try{
       const found=await api('/api/admin/users/search?q='+encodeURIComponent(q));
       const users=found.users||[];
-      searchResults.innerHTML=users.length?'<div class="rounded-xl border border-cyan-500/30 bg-slate-950 p-2"><p class="px-2 pb-2 text-xs text-cyan-200">'+users.length+' resultado(s) encontrados</p>'+users.map(u=>'<div class="ssi-admin-row"><div><strong class="text-white">'+esc(u.username)+'</strong> '+(u.isAdmin?'<span class="text-xs text-amber-300">ADMIN</span>':'')+'<div class="text-xs text-slate-400">'+Number(u.coins).toLocaleString('es-MX')+' monedas · '+Number(u.cups).toLocaleString('es-MX')+' copas · '+Number(u.gems).toLocaleString('es-MX')+' gemas</div></div><button data-search-manage="'+esc(u.id)+'" class="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Gestionar cuenta</button></div>').join('')+'</div>':'<p class="rounded-xl border border-slate-700 p-3 text-sm text-slate-400">No se encontró ninguna cuenta con ese nombre.</p>';
+      searchResults.innerHTML=users.length?'<div class="rounded-xl border border-cyan-500/30 bg-slate-950 p-2"><p class="px-2 pb-2 text-xs text-cyan-200">'+users.length+' resultado(s) encontrados</p>'+users.map(u=>'<div class="ssi-admin-row"><div><strong class="text-white">'+esc(u.username)+'</strong> '+(u.isAdmin?'<span class="text-xs text-amber-300">ADMIN</span>':'')+'<div class="text-xs text-slate-400">'+Number(u.coins).toLocaleString('es-MX')+' monedas · '+Number(u.cups).toLocaleString('es-MX')+' copas · '+Number(u.gems).toLocaleString('es-MX')+' gemas</div><div class="text-[11px] text-cyan-200/80">Creada: '+esc(accountDate(u.createdAt))+'</div></div><button data-search-manage="'+esc(u.id)+'" class="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Gestionar cuenta</button></div>').join('')+'</div>':'<p class="rounded-xl border border-slate-700 p-3 text-sm text-slate-400">No se encontró ninguna cuenta con ese nombre.</p>';
       searchResults.querySelectorAll('[data-search-manage]').forEach(b=>b.onclick=()=>{selectedAdminUserId=b.dataset.searchManage;adminUsers=adminUsers.filter(u=>u.id!==selectedAdminUserId);const match=users.find(u=>u.id===selectedAdminUserId);if(match)adminUsers.unshift(match);renderPlayerDetail();});
      }catch(error){searchResults.innerHTML='<p class="text-sm text-rose-300">'+esc(error.message)+'</p>';}
     },220);
@@ -8435,7 +8438,7 @@ pointer-events: none !important;
   content.innerHTML=`<div class="space-y-4">
    <button id="ssi-admin-back" class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-bold text-white">← Volver a cuentas</button>
    <section class="rounded-2xl border border-cyan-500/40 bg-slate-900 p-4 space-y-4">
-    <div><p class="text-[10px] tracking-widest font-black text-cyan-300">GESTIÓN INDIVIDUAL DE CUENTA</p><h3 class="text-2xl font-black text-white">${esc(target.username)}</h3><p class="text-xs text-slate-400">ID: ${esc(target.id)}</p>${target.isAdmin?'<p class="mt-2 text-xs text-amber-300">Cuenta administradora: el bloqueo y la eliminación están protegidos.</p>':''}</div>
+    <div><p class="text-[10px] tracking-widest font-black text-cyan-300">GESTIÓN INDIVIDUAL DE CUENTA</p><h3 class="text-2xl font-black text-white">${esc(target.username)}</h3><p class="text-xs text-slate-400">ID: ${esc(target.id)}</p><p class="mt-1 text-xs text-cyan-200/80">Fecha y hora de creación: ${esc(accountDate(target.createdAt))}</p>${target.isAdmin?'<p class="mt-2 text-xs text-amber-300">Cuenta administradora: el bloqueo y la eliminación están protegidos.</p>':''}</div>
     <div class="grid grid-cols-3 gap-2 text-center text-xs">
      <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Copas</span><strong class="block text-amber-300">${Number(target.cups||0).toLocaleString('es-MX')}</strong></div>
      <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Monedas</span><strong class="block text-yellow-300">${Number(target.coins||0).toLocaleString('es-MX')}</strong></div>
