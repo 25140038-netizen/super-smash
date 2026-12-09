@@ -5588,7 +5588,12 @@ function leaveRoom(silent = false, notify = true) {
       mpConn.on('data', data => {
         if (generation === mpQueueGeneration && mpConn === conn) {
           if (data?.type === 'INIT_HANDSHAKE' && data.protocol === MP_PROTOCOL && data.arenaVersion === 1) {
-            mpRemoteReady = true;
+            // Recibir el saludo del rival NO confirma que él haya recibido nuestro MATCH_READY.
+            // Mantener el reintento hasta recibir la confirmación MATCH_READY.
+            const status = document.getElementById('mp-status-text');
+            if (status) status.textContent = 'Rival detectado. Confirmando sincronización...';
+          }
+          if (data?.type === 'MATCH_READY' && data.protocol === MP_PROTOCOL && data.arenaVersion === 1) {
             if (handshakeRetryTimer) { clearInterval(handshakeRetryTimer); handshakeRetryTimer = null; }
             if (handshakeWatchdog) { clearTimeout(handshakeWatchdog); handshakeWatchdog = null; }
             const status = document.getElementById('mp-status-text');
@@ -5622,6 +5627,7 @@ function leaveRoom(silent = false, notify = true) {
       });
       mpConn.on('close', () => {
         if (generation !== mpQueueGeneration || mpConn !== conn) return;
+        if (handshakeRetryTimer) { clearInterval(handshakeRetryTimer); handshakeRetryTimer = null; }
         if (handshakeWatchdog) { clearTimeout(handshakeWatchdog); handshakeWatchdog = null; }
         mpConn = null;
         if (gameState === 'PLAYING' || gameState === 'INTRO') {
