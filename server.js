@@ -646,6 +646,27 @@ app.patch('/api/account/username', requireAuth, async (req, res) => {
 });
 
 // Admin bootstrap: only the first account that knows the private Render secret can claim the single admin slot.
+// Player suggestions for the creator. Account identity is verified server-side.
+app.post('/api/suggestions', requireAuth, authLimiter, async (req, res) => {
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+  if (!message) return res.status(400).json({ error: 'Escribe una sugerencia antes de enviarla.' });
+  if (message.length > 2000) return res.status(400).json({ error: 'La sugerencia no puede superar 2,000 caracteres.' });
+  try {
+    const user = await pool.query('SELECT username, role FROM ssi_users WHERE id=$1', [req.session.userId]);
+    if (!user.rowCount) return res.status(401).json({ error: 'Inicia sesión otra vez.' });
+    if (user.rows[0].role === 'admin') return res.status(403).json({ error: 'Las cuentas administradoras no pueden enviar sugerencias desde este formulario.' });
+    await pool.query('INSERT INTO ssi_suggestions (user_id, username, message) VALUES ($1,$2,$3)', [req.session.userId, user.rows[0].username, message]);
+    res.json({ ok: true });
+  } catch (error) { jsonError(res, error); }
+});
+
+app.get('/api/admin/suggestions', requireAdmin, async (_req, res) => {
+  try {
+    const result = await pool.query('SELECT id, username, message, created_at FROM ssi_suggestions ORDER BY created_at DESC LIMIT 300');
+    res.json({ suggestions: result.rows });
+  } catch (error) { jsonError(res, error); }
+});
+
 app.get('/api/admin/status', requireAuth, async (req, res) => {
   try {
     const result = await pool.query("SELECT role, EXISTS(SELECT 1 FROM ssi_users WHERE role='admin') AS admin_exists FROM ssi_users WHERE id=$1", [req.session.userId]);
@@ -1297,6 +1318,14 @@ async function initializeDatabase() {
     );
     ALTER TABLE ssi_users ADD COLUMN IF NOT EXISTS role VARCHAR(16) NOT NULL DEFAULT 'player';
     ALTER TABLE ssi_users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    CREATE TABLE IF NOT EXISTS ssi_suggestions (
+      id BIGSERIAL PRIMARY KEY,
+      user_id UUID REFERENCES ssi_users(id) ON DELETE SET NULL,
+      username VARCHAR(16) NOT NULL,
+      message TEXT NOT NULL CHECK (char_length(message) BETWEEN 1 AND 2000),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS ssi_suggestions_created_idx ON ssi_suggestions(created_at DESC);
     CREATE TABLE IF NOT EXISTS ssi_admin_logs (
       id BIGSERIAL PRIMARY KEY,
       admin_id UUID NOT NULL REFERENCES ssi_users(id) ON DELETE CASCADE,
