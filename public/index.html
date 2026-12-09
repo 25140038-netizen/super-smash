@@ -5542,11 +5542,20 @@ function leaveRoom(silent = false, notify = true) {
       document.getElementById('mp-status-text').innerText = "¡Oponente encontrado! Uniendo al combate...";
       document.getElementById('mp-queue-state').innerText = "¡Conectando!";
       let handshakeWatchdog = null;
+      let handshakeRetryTimer = null;
+      let handshakePacket = null;
+      const sendInitialHandshake = () => {
+        if (generation !== mpQueueGeneration || mpConn !== conn || !conn.open || mpRemoteReady) return;
+        try { conn.send(handshakePacket); }
+        catch (error) { console.warn('No se pudo enviar INIT_HANDSHAKE:', error); }
+      };
       mpConn.on('open', () => {
         if (generation !== mpQueueGeneration || mpConn !== conn) { try { conn.close(); } catch (_) {} return; }
         const user = sessionManager.currentUser;
         mpLocalReady = true;
-        mpConn.send({
+        const status = document.getElementById('mp-status-text');
+        if (status) status.textContent = 'Conexión P2P abierta. Sincronizando jugadores...';
+        handshakePacket = {
           type: 'INIT_HANDSHAKE', protocol: MP_PROTOCOL, arenaVersion: 1,
           name: user.username,
           charId: user.selectedChar,
@@ -5554,14 +5563,23 @@ function leaveRoom(silent = false, notify = true) {
           avatarId: user.selectedAvatar || null,
           mapSkin: getActiveMapSkin()?.id || 'default',
           clientTime: Date.now()
-        });
+        };
+        sendInitialHandshake();
+        if (handshakeRetryTimer) clearInterval(handshakeRetryTimer);
+        handshakeRetryTimer = setInterval(() => {
+          if (mpRemoteReady || generation !== mpQueueGeneration || mpConn !== conn || !conn.open) {
+            clearInterval(handshakeRetryTimer); handshakeRetryTimer = null; return;
+          }
+          sendInitialHandshake();
+        }, 1200);
         if (handshakeWatchdog) clearTimeout(handshakeWatchdog);
         if (!mpRemoteReady) {
           handshakeWatchdog = setTimeout(() => {
             if (generation !== mpQueueGeneration || mpConn !== conn || mpRemoteReady ||
                 gameState === 'PLAYING' || gameState === 'INTRO') return;
+            if (handshakeRetryTimer) { clearInterval(handshakeRetryTimer); handshakeRetryTimer = null; }
             const status = document.getElementById('mp-status-text');
-            if (status) status.textContent = 'El oponente no completó la sincronización. Buscando otra conexión...';
+            if (status) status.textContent = 'No llegaron los datos del rival. Reconectando...';
             try { conn.close(); } catch (_) {}
           }, 15000);
         }
@@ -5571,7 +5589,10 @@ function leaveRoom(silent = false, notify = true) {
         if (generation === mpQueueGeneration && mpConn === conn) {
           if (data?.type === 'INIT_HANDSHAKE' && data.protocol === MP_PROTOCOL && data.arenaVersion === 1) {
             mpRemoteReady = true;
+            if (handshakeRetryTimer) { clearInterval(handshakeRetryTimer); handshakeRetryTimer = null; }
             if (handshakeWatchdog) { clearTimeout(handshakeWatchdog); handshakeWatchdog = null; }
+            const status = document.getElementById('mp-status-text');
+            if (status) status.textContent = 'Rival sincronizado. Preparando combate...';
           }
           handleNetworkData(data);
         }
