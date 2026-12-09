@@ -247,9 +247,18 @@ function publicUser(row) {
   return { id: row.id, username: row.username, profile: safeProfile(row.profile), createdAt: row.created_at, isAdmin: row.role === 'admin' };
 }
 function isDuplicateKey(error) { return error?.code === '23505'; }
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
   if (!req.session?.userId) return res.status(401).json({ error: 'Inicia sesión para continuar.' });
-  next();
+  try {
+    const result = await pool.query('SELECT role, locked_until FROM ssi_users WHERE id=$1', [req.session.userId]);
+    if (!result.rowCount) { await destroySession(req); return res.status(401).json({ error: 'La cuenta ya no está disponible. Inicia sesión otra vez.' }); }
+    const row = result.rows[0];
+    if (row.role !== 'admin' && row.locked_until && new Date(row.locked_until).getTime() > Date.now()) {
+      await destroySession(req);
+      return res.status(403).json({ error: 'Tu cuenta está bloqueada temporalmente hasta ' + new Date(row.locked_until).toLocaleString('es-MX') + '.' });
+    }
+    next();
+  } catch (error) { jsonError(res, error); }
 }
 async function requireAdmin(req, res, next) {
   if (!req.session?.userId) return res.status(401).json({ error: 'Inicia sesión para continuar.' });
@@ -475,12 +484,15 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Nombre o contraseña incorrectos.' });
     }
     const result = await pool.query(
-      'SELECT id, username, password_hash, profile, created_at, role FROM ssi_users WHERE username_key = $1',
+      'SELECT id, username, password_hash, profile, created_at, role, locked_until FROM ssi_users WHERE username_key = $1',
       [rawUsername.toLowerCase()]
     );
     const row = result.rows[0];
     if (!row || !(await bcrypt.compare(password, row.password_hash))) {
       return res.status(401).json({ error: 'Nombre o contraseña incorrectos.' });
+    }
+    if (row.role !== 'admin' && row.locked_until && new Date(row.locked_until).getTime() > Date.now()) {
+      return res.status(403).json({ error: 'Esta cuenta está bloqueada temporalmente hasta ' + new Date(row.locked_until).toLocaleString('es-MX') + '.' });
     }
     await rotateSession(req);
     req.session.userId = row.id;
@@ -722,11 +734,21 @@ app.put('/api/admin/arcade/config', requireAdmin, async (req, res) => {
 
 app.get('/api/admin/overview', requireAdmin, async (req, res) => {
   try {
-    const [users, matches] = await Promise.all([
-      pool.query("SELECT id, username, role, profile, created_at FROM ssi_users ORDER BY created_at DESC LIMIT 100"),
-      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE finished_at IS NULL)::int AS unfinished FROM ssi_matches")
+    const [users, matches, total] = await Promise.all([
+      pool.query("SELECT id, username, role, profile, created_at, locked_until FROM ssi_users ORDER BY created_at DESC LIMIT 100"),
+      pool.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE finished_at IS NULL)::int AS unfinished FROM ssi_matches"),
+      pool.query('SELECT COUNT(*)::int AS total FROM ssi_users')
     ]);
-    res.json({ users: users.rows.map(row => { const profile = safeProfile(row.profile); return { id: row.id, username: row.username, isAdmin: row.role === 'admin', coins: profile.coins, cups: profile.cups, gems: profile.gems, wins: profile.wins, characters: profile.unlockedChars.length, avatarId: profile.selectedAvatar, createdAt: row.created_at }; }), stats: { users: users.rowCount, matches: matches.rows[0].total, unfinishedMatches: matches.rows[0].unfinished } });
+    res.json({ users: users.rows.map(row => { const profile = safeProfile(row.profile); return { id: row.id, username: row.username, isAdmin: row.role === 'admin', coins: profile.coins, cups: profile.cups, gems: profile.gems, wins: profile.wins, characters: profile.unlockedChars.length, avatarId: profile.selectedAvatar, createdAt: row.created_at, lockedUntil: row.locked_until }; }), stats: { users: total.rows[0].total, listedUsers: users.rowCount, matches: matches.rows[0].total, unfinishedMatches: matches.rows[0].unfinished } });
+  } catch (error) { jsonError(res, error); }
+});
+
+app.get('/api/admin/users/search', requireAdmin, async (req, res) => {
+  const query = String(req.query.q || '').trim().slice(0, 32);
+  if (query.length < 1) return res.json({ users: [] });
+  try {
+    const result = await pool.query("SELECT id, username, role, profile, created_at, locked_until FROM ssi_users WHERE username_key LIKE $1 ORDER BY CASE WHEN username_key=$2 THEN 0 ELSE 1 END, created_at DESC LIMIT 100", ['%' + query.toLowerCase().replace(/[\\%_]/g, '\\\\$&') + '%', query.toLowerCase()]);
+    res.json({ users: result.rows.map(row => { const profile = safeProfile(row.profile); return { id: row.id, username: row.username, isAdmin: row.role === 'admin', coins: profile.coins, cups: profile.cups, gems: profile.gems, wins: profile.wins, characters: profile.unlockedChars.length, avatarId: profile.selectedAvatar, createdAt: row.created_at, lockedUntil: row.locked_until }; }) });
   } catch (error) { jsonError(res, error); }
 });
 
@@ -747,6 +769,21 @@ app.post('/api/admin/users/:id/coins', requireAdmin, async (req, res) => {
     res.json({ ok: true, username: updated.rows[0].username, coins: safeProfile(updated.rows[0].profile).coins });
   } catch (error) { await client.query('ROLLBACK').catch(() => {}); jsonError(res, error); }
   finally { client.release(); }
+});
+
+app.post('/api/admin/users/:id/lock', requireAdmin, async (req, res) => {
+  const targetId = String(req.params.id || '');
+  const days = Number(req.body?.days);
+  const reason = String(req.body?.reason || '').trim().slice(0, 300);
+  if (!/^[0-9a-f-]{36}$/i.test(targetId) || !Number.isInteger(days) || days < 0 || days > 365) return res.status(400).json({ error: 'Indica entre 1 y 365 días, o 0 para quitar el bloqueo.' });
+  try {
+    const found = await pool.query('SELECT id, username, role FROM ssi_users WHERE id=$1', [targetId]);
+    if (!found.rowCount) return res.status(404).json({ error: 'No se encontró esa cuenta.' });
+    if (found.rows[0].role === 'admin') return res.status(403).json({ error: 'Las cuentas administradoras no se pueden bloquear desde aquí.' });
+    const updated = await pool.query('UPDATE ssi_users SET locked_until=$1, updated_at=NOW() WHERE id=$2 RETURNING locked_until', [days === 0 ? null : new Date(Date.now() + days * 86400000).toISOString(), targetId]);
+    await recordAdminAction(req.session.userId, days === 0 ? 'unlock_account' : 'lock_account', targetId, { days, reason });
+    res.json({ ok: true, username: found.rows[0].username, lockedUntil: updated.rows[0].locked_until });
+  } catch (error) { jsonError(res, error); }
 });
 
 app.post('/api/admin/users/:id/unlock-all', requireAdmin, async (req, res) => {
@@ -779,7 +816,7 @@ app.post('/api/admin/users/:id/manage', requireAdmin, async (req, res) => {
   const amounts = {};
   for (const key of ['coins', 'cups', 'gems', 'wins']) {
     const value = body[key] === undefined || body[key] === '' ? 0 : Number(body[key]);
-    if (!Number.isSafeInteger(value) || value < 0 || value > 1000000000) return res.status(400).json({ error: 'Las recompensas deben ser números enteros entre 0 y 1,000,000,000.' });
+    if (!Number.isSafeInteger(value) || value < -1000000000 || value > 1000000000) return res.status(400).json({ error: 'Los ajustes deben ser números enteros entre -1,000,000,000 y 1,000,000,000.' });
     amounts[key] = value;
   }
   const avatarId = body.avatarId ? String(body.avatarId) : '';
@@ -790,7 +827,7 @@ app.post('/api/admin/users/:id/manage', requireAdmin, async (req, res) => {
     const found = await client.query('SELECT id, username, profile, role FROM ssi_users WHERE id=$1 FOR UPDATE', [targetId]);
     if (!found.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'No se encontró esa cuenta.' }); }
     const profile = safeProfile(found.rows[0].profile);
-    for (const key of Object.keys(amounts)) profile[key] = Math.min(2000000000, profile[key] + amounts[key]);
+    for (const key of Object.keys(amounts)) profile[key] = Math.max(0, Math.min(2000000000, profile[key] + amounts[key]));
     if (avatarId) {
       if (!profile.unlockedAvatars.includes(avatarId)) profile.unlockedAvatars.push(avatarId);
       profile.selectedAvatar = avatarId;
@@ -1318,6 +1355,7 @@ async function initializeDatabase() {
     );
     ALTER TABLE ssi_users ADD COLUMN IF NOT EXISTS role VARCHAR(16) NOT NULL DEFAULT 'player';
     ALTER TABLE ssi_users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    ALTER TABLE ssi_users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
     CREATE TABLE IF NOT EXISTS ssi_suggestions (
       id BIGSERIAL PRIMARY KEY,
       user_id UUID REFERENCES ssi_users(id) ON DELETE SET NULL,
