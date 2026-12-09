@@ -8380,7 +8380,9 @@ pointer-events: none !important;
     <div class="bg-slate-900 rounded-xl p-3"><small class="text-slate-400">Sin terminar</small><div class="text-2xl font-black text-rose-300">${data.stats.unfinishedMatches}</div></div>
    </div>
    <div class="flex items-center justify-between gap-2"><h3 class="text-xl font-bold text-white">Cuentas registradas</h3><button id="ssi-admin-refresh" class="rounded-lg bg-slate-700 px-3 py-2 text-sm">Actualizar</button></div>
-   <p class="text-xs text-slate-400">Selecciona un jugador para administrar sus recompensas, fotos de perfil, desbloqueos y cuenta.</p>
+   <p class="text-xs text-slate-400">Se muestran las 100 cuentas más recientes. Usa la búsqueda para localizar cualquier cuenta registrada.</p>
+   <label class="block"><span class="mb-1 block text-xs font-bold text-cyan-200">Buscar jugador en todas las cuentas</span><input id="ssi-admin-player-search" type="search" autocomplete="off" placeholder="Escribe el nombre de usuario..." class="w-full rounded-xl border border-cyan-500/40 bg-slate-950 px-4 py-3 text-white"></label>
+   <div id="ssi-admin-search-results" class="space-y-2"></div>
    <button id="ssi-admin-unlock-self" class="w-full rounded-xl border border-emerald-400/40 bg-emerald-600/20 px-4 py-3 text-sm font-black text-emerald-200 hover:bg-emerald-600/30"><i class="fa-solid fa-unlock-keyhole mr-2"></i>DESBLOQUEAR TODO MI CONTENIDO GRATIS</button>
    <div class="rounded-xl border border-slate-700 overflow-hidden">${adminUsers.map(u=>`<div class="ssi-admin-row">
     <div><strong class="text-white">${esc(u.username)}</strong> ${u.isAdmin?'<span class="text-xs text-amber-300">ADMIN</span>':''}
@@ -8392,6 +8394,23 @@ pointer-events: none !important;
    <div id="ssi-admin-player-detail"></div>
    <p id="ssi-admin-action-msg" class="text-sm text-emerald-300" role="status"></p>`;
    document.getElementById('ssi-admin-refresh').onclick=loadOverview;
+   const searchInput=document.getElementById('ssi-admin-player-search');
+   const searchResults=document.getElementById('ssi-admin-search-results');
+   let searchTimer=null;
+   searchInput.addEventListener('input',()=>{
+    clearTimeout(searchTimer);
+    const q=searchInput.value.trim();
+    if(!q){searchResults.innerHTML='';return;}
+    searchResults.innerHTML='<p class="text-xs text-slate-400">Buscando en todas las cuentas...</p>';
+    searchTimer=setTimeout(async()=>{
+     try{
+      const found=await api('/api/admin/users/search?q='+encodeURIComponent(q));
+      const users=found.users||[];
+      searchResults.innerHTML=users.length?'<div class="rounded-xl border border-cyan-500/30 bg-slate-950 p-2"><p class="px-2 pb-2 text-xs text-cyan-200">'+users.length+' resultado(s) encontrados</p>'+users.map(u=>'<div class="ssi-admin-row"><div><strong class="text-white">'+esc(u.username)+'</strong> '+(u.isAdmin?'<span class="text-xs text-amber-300">ADMIN</span>':'')+'<div class="text-xs text-slate-400">'+Number(u.coins).toLocaleString('es-MX')+' monedas · '+Number(u.cups).toLocaleString('es-MX')+' copas · '+Number(u.gems).toLocaleString('es-MX')+' gemas</div></div><button data-search-manage="'+esc(u.id)+'" class="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Gestionar</button></div>').join('')+'</div>':'<p class="rounded-xl border border-slate-700 p-3 text-sm text-slate-400">No se encontró ninguna cuenta con ese nombre.</p>';
+      searchResults.querySelectorAll('[data-search-manage]').forEach(b=>b.onclick=()=>{selectedAdminUserId=b.dataset.searchManage;adminUsers=adminUsers.filter(u=>u.id!==selectedAdminUserId);const match=users.find(u=>u.id===selectedAdminUserId);if(match)adminUsers.unshift(match);renderPlayerDetail();});
+     }catch(error){searchResults.innerHTML='<p class="text-sm text-rose-300">'+esc(error.message)+'</p>';}
+    },220);
+   });
    document.getElementById('ssi-admin-unlock-self').onclick=async()=>{
     const b=document.getElementById('ssi-admin-unlock-self');if(b)b.disabled=true;
     try{await window.adminUnlockOwnShop();await loadOverview();const msg=document.getElementById('ssi-admin-action-msg');if(msg)msg.textContent='Todo el contenido de la tienda y las funciones de perfil quedó desbloqueado para tu cuenta de administrador.';}
@@ -8404,54 +8423,84 @@ pointer-events: none !important;
  }
  function renderPlayerDetail(){
   const target=adminUsers.find(u=>u.id===selectedAdminUserId);
-  const host=document.getElementById('ssi-admin-player-detail');
-  if(!host||!target)return;
+  if(!target)return;
   const avatarNames={fox:'Zorro',wolf:'Lobo',dragon:'Dragón',tiger:'Tigre',robot:'Robot',ghost:'Fantasma',crown:'Corona',alien:'Alien',skull:'Calavera',phoenix:'Fénix',shark:'Tiburón',unicorn:'Unicornio'};
-  host.innerHTML=`<section class="mt-3 rounded-2xl border border-cyan-500/40 bg-slate-900 p-4 space-y-3">
-   <div class="flex items-center justify-between gap-2"><div><p class="text-[10px] tracking-widest font-black text-cyan-300">GESTIÓN DE JUGADOR</p><h3 class="text-xl font-black text-white">${esc(target.username)}</h3></div><button id="ssi-admin-close-player" class="rounded-lg bg-slate-800 px-3 py-2 text-xs text-white">Cerrar</button></div>
-   <div class="grid grid-cols-3 gap-2 text-center text-xs">
-    <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Copas</span><strong class="block text-amber-300">${Number(target.cups||0).toLocaleString('es-MX')}</strong></div>
-    <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Monedas</span><strong class="block text-yellow-300">${Number(target.coins||0).toLocaleString('es-MX')}</strong></div>
-    <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Gemas</span><strong class="block text-fuchsia-300">${Number(target.gems||0).toLocaleString('es-MX')}</strong></div>
-   </div>
-   <p class="text-sm font-bold text-white">Dar recompensas</p>
-   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-    <label class="text-xs text-slate-300">Copas<input id="ssi-admin-give-cups" type="number" min="0" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
-    <label class="text-xs text-slate-300">Monedas<input id="ssi-admin-give-coins" type="number" min="0" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
-    <label class="text-xs text-slate-300">Gemas<input id="ssi-admin-give-gems" type="number" min="0" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
-    <label class="text-xs text-slate-300">Victorias<input id="ssi-admin-give-wins" type="number" min="0" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
-   </div>
-   <button id="ssi-admin-apply-rewards" class="w-full rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-3 font-black text-white">ENTREGAR RECOMPENSAS</button>
-   <div class="border-t border-slate-700 pt-3 space-y-2">
-    <p class="text-sm font-bold text-white">Regalar foto de perfil</p>
-    <div class="flex gap-2"><select id="ssi-admin-avatar" class="min-w-0 flex-1 rounded-lg bg-slate-950 border border-slate-700 p-2 text-white">${Object.entries(avatarNames).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')}</select><button id="ssi-admin-give-avatar" class="rounded-lg bg-violet-700 hover:bg-violet-600 px-3 py-2 text-xs font-black text-white">REGALAR</button></div>
-    <p class="text-[11px] text-slate-400">La foto se desbloquea y se equipa automáticamente en su perfil.</p>
-   </div>
-   <button id="ssi-admin-unlock-player" class="w-full rounded-xl bg-emerald-700 hover:bg-emerald-600 px-4 py-3 font-black text-white">DESBLOQUEAR TODO: personajes, accesorios, mapas y fotos</button>
-   ${target.isAdmin?'<p class="text-xs text-amber-300">Las cuentas administradoras están protegidas contra eliminación desde este panel.</p>':'<button id="ssi-admin-delete-player" class="w-full rounded-xl border border-rose-500/60 bg-rose-950/50 hover:bg-rose-900 px-4 py-3 font-black text-rose-200">ELIMINAR CUENTA DE JUGADOR</button>'}
-   <p id="ssi-admin-player-msg" class="text-sm text-emerald-300" role="status"></p>
-  </section>`;
-  document.getElementById('ssi-admin-close-player').onclick=()=>{selectedAdminUserId=null;host.innerHTML='';};
+  content.innerHTML=\`<div class="space-y-4">
+   <button id="ssi-admin-back" class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-bold text-white">← Volver a cuentas</button>
+   <section class="rounded-2xl border border-cyan-500/40 bg-slate-900 p-4 space-y-4">
+    <div><p class="text-[10px] tracking-widest font-black text-cyan-300">GESTIÓN INDIVIDUAL DE CUENTA</p><h3 class="text-2xl font-black text-white">\${esc(target.username)}</h3><p class="text-xs text-slate-400">ID: \${esc(target.id)}</p>\${target.isAdmin?'<p class="mt-2 text-xs text-amber-300">Cuenta administradora: el bloqueo y la eliminación están protegidos.</p>':''}</div>
+    <div class="grid grid-cols-3 gap-2 text-center text-xs">
+     <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Copas</span><strong class="block text-amber-300">\${Number(target.cups||0).toLocaleString('es-MX')}</strong></div>
+     <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Monedas</span><strong class="block text-yellow-300">\${Number(target.coins||0).toLocaleString('es-MX')}</strong></div>
+     <div class="rounded-lg bg-slate-950 p-2"><span class="text-slate-400">Gemas</span><strong class="block text-fuchsia-300">\${Number(target.gems||0).toLocaleString('es-MX')}</strong></div>
+    </div>
+    <div class="border-t border-slate-700 pt-3 space-y-3">
+     <h4 class="font-black text-white">Ajustar recursos y estadísticas</h4>
+     <p class="text-xs text-slate-400">Usa cantidades positivas para agregar y negativas para quitar. Ejemplo: -500 quita 500.</p>
+     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <label class="text-xs text-slate-300">Copas<input id="ssi-admin-give-cups" type="number" min="-1000000000" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
+      <label class="text-xs text-slate-300">Monedas<input id="ssi-admin-give-coins" type="number" min="-1000000000" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
+      <label class="text-xs text-slate-300">Gemas<input id="ssi-admin-give-gems" type="number" min="-1000000000" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
+      <label class="text-xs text-slate-300">Victorias<input id="ssi-admin-give-wins" type="number" min="-1000000000" max="1000000000" value="0" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
+     </div>
+     <button id="ssi-admin-apply-rewards" class="w-full rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-3 font-black text-white">APLICAR AJUSTES</button>
+    </div>
+    <div class="border-t border-slate-700 pt-3 space-y-2">
+     <h4 class="font-black text-white">Perfil y contenido</h4>
+     <div class="flex gap-2"><select id="ssi-admin-avatar" class="min-w-0 flex-1 rounded-lg bg-slate-950 border border-slate-700 p-2 text-white">\${Object.entries(avatarNames).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')}</select><button id="ssi-admin-give-avatar" class="rounded-lg bg-violet-700 hover:bg-violet-600 px-3 py-2 text-xs font-black text-white">REGALAR FOTO</button></div>
+     <button id="ssi-admin-unlock-player" class="w-full rounded-xl bg-emerald-700 hover:bg-emerald-600 px-4 py-3 font-black text-white">DESBLOQUEAR TODO: personajes, accesorios, mapas y fotos</button>
+    </div>
+    <div class="border-t border-slate-700 pt-3 space-y-3">
+     <h4 class="font-black text-rose-200">Control de cuenta</h4>
+     <p class="text-xs text-slate-400">\${target.lockedUntil?'Bloqueada hasta: '+new Date(target.lockedUntil).toLocaleString('es-MX'):'Esta cuenta no tiene bloqueo activo.'}</p>
+     <div class="grid grid-cols-2 gap-2">
+      <label class="text-xs text-slate-300">Bloquear por días (1 a 365)<input id="ssi-admin-lock-days" type="number" min="1" max="365" value="3" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white"></label>
+      <label class="text-xs text-slate-300">Motivo (opcional)<input id="ssi-admin-lock-reason" maxlength="300" class="mt-1 w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-white" placeholder="Motivo del bloqueo"></label>
+     </div>
+     <button id="ssi-admin-lock-player" \${target.isAdmin?'disabled':''} class="w-full rounded-xl border border-rose-500/60 bg-rose-950/60 px-4 py-3 font-black text-rose-200 disabled:opacity-40">BLOQUEAR CUENTA</button>
+     <button id="ssi-admin-unlock-account" \${target.isAdmin||!target.lockedUntil?'disabled':''} class="w-full rounded-xl bg-slate-700 px-4 py-3 font-bold text-white disabled:opacity-40">QUITAR BLOQUEO</button>
+     \${target.isAdmin?'<p class="text-xs text-amber-300">No se puede bloquear ni eliminar una cuenta administradora.</p>':'<button id="ssi-admin-delete-player" class="w-full rounded-xl border border-rose-500/60 bg-rose-950/50 hover:bg-rose-900 px-4 py-3 font-black text-rose-200">ELIMINAR CUENTA DE JUGADOR</button>'}
+    </div>
+    <p id="ssi-admin-player-msg" class="text-sm text-emerald-300" role="status"></p>
+   </section>
+  </div>\`;
+  document.getElementById('ssi-admin-back').onclick=()=>{selectedAdminUserId=null;loadOverview();};
   const report=(message,isError=false)=>{const el=document.getElementById('ssi-admin-player-msg');if(el){el.textContent=message;el.className='text-sm '+(isError?'text-rose-300':'text-emerald-300');}};
   document.getElementById('ssi-admin-apply-rewards').onclick=async()=>{
    const btn=document.getElementById('ssi-admin-apply-rewards');btn.disabled=true;
    try{
-    const number=id=>{const el=document.getElementById(id);const n=Number(el.value||0);if(!Number.isSafeInteger(n)||n<0||n>1000000000)throw new Error('Usa cantidades enteras entre 0 y 1,000,000,000.');return n;};
+    const number=id=>{const el=document.getElementById(id);const n=Number(el.value||0);if(!Number.isSafeInteger(n)||n < -1000000000||n>1000000000)throw new Error('Usa cantidades enteras entre -1,000,000,000 y 1,000,000,000.');return n;};
     const result=await api('/api/admin/users/'+encodeURIComponent(target.id)+'/manage',{method:'POST',body:JSON.stringify({cups:number('ssi-admin-give-cups'),coins:number('ssi-admin-give-coins'),gems:number('ssi-admin-give-gems'),wins:number('ssi-admin-give-wins')})});
-    await loadOverview();
-    const msg=document.getElementById('ssi-admin-player-msg');if(msg)msg.textContent='Recompensas entregadas a '+(result.user?.username||target.username)+'.';
+    Object.assign(target,{coins:result.user.profile.coins,cups:result.user.profile.cups,gems:result.user.profile.gems,wins:result.user.profile.wins});
+    report('Ajustes guardados. Monedas: '+target.coins+' · Copas: '+target.cups+' · Gemas: '+target.gems);
    }catch(e){report(e.message,true);}finally{btn.disabled=false;}
   };
   document.getElementById('ssi-admin-give-avatar').onclick=async()=>{
    const btn=document.getElementById('ssi-admin-give-avatar');btn.disabled=true;
-   try{const avatarId=document.getElementById('ssi-admin-avatar').value;await api('/api/admin/users/'+encodeURIComponent(target.id)+'/manage',{method:'POST',body:JSON.stringify({avatarId})});await loadOverview();const el=document.getElementById('ssi-admin-player-msg');if(el)el.textContent='Foto de perfil regalada y equipada.';}
+   try{const avatarId=document.getElementById('ssi-admin-avatar').value;await api('/api/admin/users/'+encodeURIComponent(target.id)+'/manage',{method:'POST',body:JSON.stringify({avatarId})});report('Foto de perfil regalada y equipada.');}
    catch(e){report(e.message,true);}finally{btn.disabled=false;}
   };
   document.getElementById('ssi-admin-unlock-player').onclick=async()=>{
    if(!confirm('¿Desbloquear todo el contenido de '+target.username+'?'))return;
    const btn=document.getElementById('ssi-admin-unlock-player');btn.disabled=true;
-   try{await api('/api/admin/users/'+encodeURIComponent(target.id)+'/manage',{method:'POST',body:JSON.stringify({unlockAll:true})});await loadOverview();const el=document.getElementById('ssi-admin-player-msg');if(el)el.textContent='Todo el contenido quedó desbloqueado.';}
+   try{await api('/api/admin/users/'+encodeURIComponent(target.id)+'/manage',{method:'POST',body:JSON.stringify({unlockAll:true})});report('Todo el contenido quedó desbloqueado.');}
    catch(e){report(e.message,true);}finally{btn.disabled=false;}
+  };
+  const lockButton=document.getElementById('ssi-admin-lock-player');
+  if(lockButton)lockButton.onclick=async()=>{
+   const days=Number(document.getElementById('ssi-admin-lock-days').value);
+   if(!Number.isInteger(days)||days<1||days>365){report('El bloqueo debe ser de 1 a 365 días.',true);return;}
+   if(!confirm('¿Bloquear a '+target.username+' durante '+days+' días?'))return;
+   lockButton.disabled=true;
+   try{const result=await api('/api/admin/users/'+encodeURIComponent(target.id)+'/lock',{method:'POST',body:JSON.stringify({days,reason:document.getElementById('ssi-admin-lock-reason').value})});target.lockedUntil=result.lockedUntil;report('Cuenta bloqueada hasta '+new Date(result.lockedUntil).toLocaleString('es-MX')+'.');}
+   catch(e){report(e.message,true);}finally{lockButton.disabled=false;}
+  };
+  const unlockButton=document.getElementById('ssi-admin-unlock-account');
+  if(unlockButton)unlockButton.onclick=async()=>{
+   if(!confirm('¿Quitar el bloqueo de '+target.username+'?'))return;
+   unlockButton.disabled=true;
+   try{await api('/api/admin/users/'+encodeURIComponent(target.id)+'/lock',{method:'POST',body:JSON.stringify({days:0})});target.lockedUntil=null;report('El bloqueo fue retirado.');renderPlayerDetail();}
+   catch(e){report(e.message,true);}finally{unlockButton.disabled=false;}
   };
   const deleteButton=document.getElementById('ssi-admin-delete-player');
   if(deleteButton)deleteButton.onclick=async()=>{
