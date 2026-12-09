@@ -8389,7 +8389,7 @@ pointer-events: none !important;
      <div class="text-xs text-slate-400">${Number(u.coins).toLocaleString('es-MX')} monedas · ${Number(u.cups||0).toLocaleString('es-MX')} copas · ${Number(u.gems||0).toLocaleString('es-MX')} gemas</div>
      <div class="text-[11px] text-slate-500">${u.characters} personajes · ${Number(u.wins||0)} victorias</div>
     </div>
-    <button data-manage="${esc(u.id)}" class="rounded-lg bg-cyan-700 hover:bg-cyan-600 px-3 py-2 text-xs font-bold text-white">Gestionar</button>
+    <button data-manage="${esc(u.id)}" class="rounded-lg bg-cyan-700 hover:bg-cyan-600 px-3 py-2 text-xs font-bold text-white">Gestionar cuenta</button>
    </div>`).join('')||'<p class="p-4 text-slate-400">No hay cuentas.</p>'}</div>
    <div id="ssi-admin-player-detail"></div>
    <p id="ssi-admin-action-msg" class="text-sm text-emerald-300" role="status"></p>`;
@@ -8406,7 +8406,7 @@ pointer-events: none !important;
      try{
       const found=await api('/api/admin/users/search?q='+encodeURIComponent(q));
       const users=found.users||[];
-      searchResults.innerHTML=users.length?'<div class="rounded-xl border border-cyan-500/30 bg-slate-950 p-2"><p class="px-2 pb-2 text-xs text-cyan-200">'+users.length+' resultado(s) encontrados</p>'+users.map(u=>'<div class="ssi-admin-row"><div><strong class="text-white">'+esc(u.username)+'</strong> '+(u.isAdmin?'<span class="text-xs text-amber-300">ADMIN</span>':'')+'<div class="text-xs text-slate-400">'+Number(u.coins).toLocaleString('es-MX')+' monedas · '+Number(u.cups).toLocaleString('es-MX')+' copas · '+Number(u.gems).toLocaleString('es-MX')+' gemas</div></div><button data-search-manage="'+esc(u.id)+'" class="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Gestionar</button></div>').join('')+'</div>':'<p class="rounded-xl border border-slate-700 p-3 text-sm text-slate-400">No se encontró ninguna cuenta con ese nombre.</p>';
+      searchResults.innerHTML=users.length?'<div class="rounded-xl border border-cyan-500/30 bg-slate-950 p-2"><p class="px-2 pb-2 text-xs text-cyan-200">'+users.length+' resultado(s) encontrados</p>'+users.map(u=>'<div class="ssi-admin-row"><div><strong class="text-white">'+esc(u.username)+'</strong> '+(u.isAdmin?'<span class="text-xs text-amber-300">ADMIN</span>':'')+'<div class="text-xs text-slate-400">'+Number(u.coins).toLocaleString('es-MX')+' monedas · '+Number(u.cups).toLocaleString('es-MX')+' copas · '+Number(u.gems).toLocaleString('es-MX')+' gemas</div></div><button data-search-manage="'+esc(u.id)+'" class="rounded-lg bg-cyan-700 px-3 py-2 text-xs font-bold text-white">Gestionar cuenta</button></div>').join('')+'</div>':'<p class="rounded-xl border border-slate-700 p-3 text-sm text-slate-400">No se encontró ninguna cuenta con ese nombre.</p>';
       searchResults.querySelectorAll('[data-search-manage]').forEach(b=>b.onclick=()=>{selectedAdminUserId=b.dataset.searchManage;adminUsers=adminUsers.filter(u=>u.id!==selectedAdminUserId);const match=users.find(u=>u.id===selectedAdminUserId);if(match)adminUsers.unshift(match);renderPlayerDetail();});
      }catch(error){searchResults.innerHTML='<p class="text-sm text-rose-300">'+esc(error.message)+'</p>';}
     },220);
@@ -8492,7 +8492,7 @@ pointer-events: none !important;
    if(!Number.isInteger(days)||days<1||days>365){report('El bloqueo debe ser de 1 a 365 días.',true);return;}
    if(!confirm('¿Bloquear a '+target.username+' durante '+days+' días?'))return;
    lockButton.disabled=true;
-   try{const result=await api('/api/admin/users/'+encodeURIComponent(target.id)+'/lock',{method:'POST',body:JSON.stringify({days,reason:document.getElementById('ssi-admin-lock-reason').value})});target.lockedUntil=result.lockedUntil;report('Cuenta bloqueada hasta '+new Date(result.lockedUntil).toLocaleString('es-MX')+'.');}
+   try{const result=await api('/api/admin/users/'+encodeURIComponent(target.id)+'/lock',{method:'POST',body:JSON.stringify({days,reason:document.getElementById('ssi-admin-lock-reason').value})});target.lockedUntil=result.lockedUntil;const unlockControl=document.getElementById('ssi-admin-unlock-account');if(unlockControl)unlockControl.disabled=false;report('Cuenta bloqueada hasta '+new Date(result.lockedUntil).toLocaleString('es-MX')+'.');}
    catch(e){report(e.message,true);}finally{lockButton.disabled=false;}
   };
   const unlockButton=document.getElementById('ssi-admin-unlock-account');
