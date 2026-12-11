@@ -735,8 +735,7 @@ app.post('/api/arcade/invitations', requireAuth, async (req, res) => {
   try {
     const modeSettings = await pool.query("SELECT setting_value FROM ssi_global_settings WHERE setting_key='arcade_modes'");
     const enabledModes = { ...ARCADE_DEFAULTS, ...(modeSettings.rows[0]?.setting_value || {}) };
-    const senderRole = await pool.query('SELECT role FROM ssi_users WHERE id=$1', [req.session.userId]);
-    if (enabledModes[mode] !== true && senderRole.rows[0]?.role !== 'admin') return res.status(403).json({ error: 'Ese modo de Arcade no está activo ahora.' });
+    if (enabledModes[mode] !== true) return res.status(403).json({ error: 'Ese modo de Arcade no está activo ahora.' });
     const target = await pool.query(
       'SELECT id, username FROM ssi_users WHERE username_key=$1',
       [username.toLowerCase()]
