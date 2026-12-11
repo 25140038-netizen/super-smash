@@ -3620,12 +3620,16 @@ Guardar
           }
         }
         this.updateUniqueAbility();
-        if (
+        // En Parkour de Lava, caer fuera de la pantalla debe terminar la prueba,
+        // no consumir una vida y reaparecer en la isla inicial.
+        const isLocalLavaRunner = arcadeState?.id === 'lava' && gameState === 'ARCADE' &&
+          (isArcadePvp ? this === (isHost ? player1 : player2) : this === player1);
+        if (!isLocalLavaRunner && (
           this.x < BLASTZONE.left ||
           this.x > BLASTZONE.right ||
           this.y < BLASTZONE.top ||
           this.y > BLASTZONE.bottom
-        ) {
+        )) {
           this.die(opponent);
         }
       }
