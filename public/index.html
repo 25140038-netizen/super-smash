@@ -7622,7 +7622,7 @@ function applyRoomState(data) {
       platforms.splice(0,platforms.length,...items.map(p=>({...p})));
     }
     function startArcadeMode(id, preserveCharacterId=null, pvp=false, amHost=true){
-      if((!arcadeConfig[id]&&!arcadeIsAdmin())||(pvp&&arcadeConfig[id]!==true)) return;
+      if(!pvp&&!arcadeConfig[id]&&!arcadeIsAdmin()) return;
       lastMatchType = 'arcade';
       const mode=ARCADE_MODES.find(m=>m.id===id); if(!mode) return;
       audio?.init?.(); document.body.classList.add('arcade-zone-active'); stopBattleIntro(); arcadeResetModifiers();
