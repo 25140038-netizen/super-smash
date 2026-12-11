@@ -1032,7 +1032,7 @@ Guardar
     async function uploadCustomProfileAvatar(event){
       const input=event.target,file=input?.files?.[0],u=sessionManager.currentUser;
       if(!file)return;
-      if(!u?.customAvatarUnlocked){alert('Primero desbloquea tu foto personalizada por 1,000,000 gemas.');input.value='';return;}
+      if(!u?.customAvatarUnlocked){alert('Primero desbloquea tu foto personalizada por 100 gemas.');input.value='';return;}
       if(!sessionManager.authenticated||sessionManager.isGuest){alert('Inicia sesión con una cuenta para guardar tu foto.');input.value='';return;}
       const fileName=String(file.name||'').toLowerCase();
       const validImageType=/^image\/(jpeg|png|webp)$/.test(file.type)||/\.(jpe?g|png|webp)$/.test(fileName);
