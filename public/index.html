@@ -1369,12 +1369,12 @@ Guardar
         const owned = Array.isArray(profile.unlockedChars) ? [...new Set(profile.unlockedChars.filter(id => CHARACTERS[id]))] : ['warrior'];
         if (!owned.includes('warrior')) owned.unshift('warrior');
         return {
-          username: String(username || 'Invitado'), coins: Math.max(0, Number(profile.coins) || 0),
+          username: String(username || 'Invitado'), coins: Math.max(0, Number(profile.coins) || 0), gems: Math.max(0, Number(profile.gems) || 0), wheelNextAt: Math.max(0, Number(profile.wheelNextAt) || 0),
           cups: Math.max(0, Number(profile.cups) || 0), wins: Math.max(0, Number(profile.wins) || 0),
           unlockedChars: owned, selectedChar: CHARACTERS[profile.selectedChar] && owned.includes(profile.selectedChar) ? profile.selectedChar : 'warrior',
           keyBindings: profile.keyBindings && typeof profile.keyBindings === 'object' ? profile.keyBindings : JSON.parse(JSON.stringify(DEFAULT_KEY_BINDINGS)),
           touchPositions: profile.touchPositions && typeof profile.touchPositions === 'object' ? profile.touchPositions : JSON.parse(JSON.stringify(DEFAULT_TOUCH_POSITIONS)),
-          forceTouch: !!profile.forceTouch, unlockedAvatars:Array.isArray(profile.unlockedAvatars)?profile.unlockedAvatars.filter(id=>PROFILE_AVATAR_BY_ID[id]):[], selectedAvatar:PROFILE_AVATAR_BY_ID[profile.selectedAvatar]&&Array.isArray(profile.unlockedAvatars)&&profile.unlockedAvatars.includes(profile.selectedAvatar)?profile.selectedAvatar:null, customAvatar:profile.customAvatar||null, customAvatarUnlocked:profile.customAvatarUnlocked===true, customAvatarSelected:profile.customAvatarSelected===true&&!!profile.customAvatar, unlockedAccessories: Array.isArray(profile.unlockedAccessories)?profile.unlockedAccessories:[], equippedAccessories: profile.equippedAccessories||{}, unlockedMapSkins: Array.isArray(profile.unlockedMapSkins)?profile.unlockedMapSkins:[], selectedMapSkin: profile.selectedMapSkin||'default', streakCount:Number(profile.streakCount)||0, streakLastClaimDate:profile.streakLastClaimDate||null, streakClaimedToday:!!profile.streakClaimedToday, dailyQuestDate:profile.dailyQuestDate||null, dailyQuests:Array.isArray(profile.dailyQuests)?profile.dailyQuests:[], unlockedTitles:Array.isArray(profile.unlockedTitles)?profile.unlockedTitles:[]
+          forceTouch: !!profile.forceTouch, unlockedAvatars:Array.isArray(profile.unlockedAvatars)?profile.unlockedAvatars.filter(id=>PROFILE_AVATAR_BY_ID[id]):[], selectedAvatar:PROFILE_AVATAR_BY_ID[profile.selectedAvatar]&&Array.isArray(profile.unlockedAvatars)&&profile.unlockedAvatars.includes(profile.selectedAvatar)?profile.selectedAvatar:null, customAvatar:profile.customAvatar||null, customAvatarUnlocked:profile.customAvatarUnlocked===true, customAvatarSelected:profile.customAvatarSelected===true&&!!profile.customAvatar, unlockedAccessories: Array.isArray(profile.unlockedAccessories)?profile.unlockedAccessories:[], equippedAccessories: profile.equippedAccessories||{}, unlockedMapSkins: Array.isArray(profile.unlockedMapSkins)?profile.unlockedMapSkins:[], selectedMapSkin: profile.selectedMapSkin||'default', streakCount:Number(profile.streakCount)||0, streakLastClaimDate:profile.streakLastClaimDate||null, streakClaimedToday:!!profile.streakClaimedToday, streakCycleStartDate:profile.streakCycleStartDate||null, streakBlockedUntil:profile.streakBlockedUntil||null, streakRewards:Array.isArray(profile.streakRewards)?profile.streakRewards:[], dailyQuestDate:profile.dailyQuestDate||null, dailyQuests:Array.isArray(profile.dailyQuests)?profile.dailyQuests:[], weeklyRewardWeek:profile.weeklyRewardWeek||null, unlockedTitles:Array.isArray(profile.unlockedTitles)?profile.unlockedTitles:[]
         };
       }
       refreshProfileUI() {
@@ -1471,6 +1471,7 @@ Guardar
           const cachedProfile = { username: this.currentUser.username, profile: this.currentUser, savedAt: Date.now() };
           localStorage.setItem('ssi_last_account_profile_v1', JSON.stringify(cachedProfile));
           localStorage.setItem(this.offlineStorageKey(this.currentUser.username), JSON.stringify({ ...cachedProfile, offline: false }));
+          this.saveOfflineProfile(this.currentUser.username,this.currentUser).catch(error=>console.warn('No se pudo respaldar el perfil en IndexedDB:',error));
         } catch (_) {}
         safeUi('usuario', updateUserUI);
         safeUi('controles táctiles', applyTouchPositions);
