@@ -29,6 +29,8 @@ check('Manifest con alcance coherente', manifest.scope === './' && manifest.star
 check('Shell offline cacheado', sw.includes("'./index.html'") && sw.includes("'./manifest.json'") && sw.includes('request.mode === \'navigate\''), 'El Service Worker incluye el HTML y navegación offline.');
 check('La caché no sustituye el shell por HTML genérico', sw.includes('name="ssi-build"') && sw.includes('id="gameCanvas"'), 'Solo acepta HTML que contiene los marcadores del juego.');
 check('Cola offline persistente', html.includes("indexedDB.open('super-smash-island-offline',1)") && html.includes("createObjectStore('events'") && html.includes("createObjectStore('profiles'"), 'La cola de eventos y el perfil local usan IndexedDB.');
+check('Respaldo offline del perfil completo', html.includes('gems: Math.max(0, Number(profile.gems) || 0)') && html.includes('streakCycleStartDate:profile.streakCycleStartDate'), 'El perfil local conserva gemas y datos de racha.');
+check('Perfil de nube respaldado localmente', html.includes('this.saveOfflineProfile(this.currentUser.username,this.currentUser)'), 'Cada perfil recibido de la nube se respalda en el dispositivo.');
 check('Migración de cola offline anterior', html.includes('localStorage.removeItem(legacyKey)') && html.includes('store.put({key:username+\':\'+event.id'), 'Los eventos guardados en la versión anterior se migran a IndexedDB.');
 check('No se descartan eventos offline rechazados', html.includes('if(bad.size||(!ok.size&&!bad.size))break;') && html.includes('await this.removeOfflineEvents([...ok])'), 'Solo se eliminan de la cola los eventos confirmados por el servidor.');
 
