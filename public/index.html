@@ -4699,6 +4699,20 @@ Guardar
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) releaseAllLocalInputs();
     });
+    function getSafeKeyboardBindings() {
+      const saved = sessionManager.currentUser?.keyBindings;
+      const merged = {};
+      for (const [action, defaults] of Object.entries(DEFAULT_KEY_BINDINGS)) {
+        const custom = saved && typeof saved === 'object' ? saved[action] : null;
+        merged[action] = {
+          ...defaults,
+          ...(custom && typeof custom === 'object' ? custom : {}),
+          primary: typeof custom?.primary === 'string' && custom.primary ? custom.primary : defaults.primary,
+          secondary: typeof custom?.secondary === 'string' && custom.secondary ? custom.secondary : defaults.secondary
+        };
+      }
+      return merged;
+    }
     window.addEventListener('keydown', (e) => {
       audio.init();
       if (activeRemappingAction && sessionManager.currentUser) {
@@ -4708,26 +4722,27 @@ Guardar
           renderKeybindingsUI();
           return;
         }
+        sessionManager.currentUser.keyBindings ||= JSON.parse(JSON.stringify(DEFAULT_KEY_BINDINGS));
+        sessionManager.currentUser.keyBindings[activeRemappingAction] ||= { ...DEFAULT_KEY_BINDINGS[activeRemappingAction] };
         sessionManager.currentUser.keyBindings[activeRemappingAction].primary = e.code;
         sessionManager.saveProfile();
         activeRemappingAction = null;
         renderKeybindingsUI();
         return;
       }
-      const bindings = sessionManager.currentUser ? sessionManager.currentUser.keyBindings : DEFAULT_KEY_BINDINGS;
-      let matchedGameplayKey=false;
-      Object.keys(bindings).forEach(actionKey => {
-        const item = bindings[actionKey];
-        if (e.code === item.primary || e.code === item.secondary) {
-          matchedGameplayKey=true;
+      const bindings = getSafeKeyboardBindings();
+      let matchedGameplayKey = false;
+      for (const [actionKey, item] of Object.entries(bindings)) {
+        if (e.code === item.primary || e.code === item.secondary || e.key === item.primary || e.key === item.secondary) {
+          matchedGameplayKey = true;
           if (actionKey === 'jump') {
             if (!localInputs.jump) localInputs.jumpPressed = true;
             localInputs.jump = true;
-          } else {
+          } else if (Object.prototype.hasOwnProperty.call(localInputs, actionKey)) {
             localInputs[actionKey] = true;
           }
         }
-      });
+      }
       if (matchedGameplayKey && (gameState === 'PLAYING' || gameState === 'ARCADE')) e.preventDefault();
       if (e.code === 'Escape' && (gameState === 'PLAYING' || gameState === 'ARCADE' || gameState === 'ARCADE_PAUSED')) {
         e.preventDefault();
@@ -4735,13 +4750,12 @@ Guardar
       }
     });
     window.addEventListener('keyup', (e) => {
-      const bindings = sessionManager.currentUser ? sessionManager.currentUser.keyBindings : DEFAULT_KEY_BINDINGS;
-      Object.keys(bindings).forEach(actionKey => {
-        const item = bindings[actionKey];
-        if (e.code === item.primary || e.code === item.secondary) {
-          localInputs[actionKey] = false;
+      const bindings = getSafeKeyboardBindings();
+      for (const [actionKey, item] of Object.entries(bindings)) {
+        if (e.code === item.primary || e.code === item.secondary || e.key === item.primary || e.key === item.secondary) {
+          if (Object.prototype.hasOwnProperty.call(localInputs, actionKey)) localInputs[actionKey] = false;
         }
-      });
+      }
     });
     let lastTouchTime = 0;
     const bindTouchBtn = (id, onStart, onEnd) => {
