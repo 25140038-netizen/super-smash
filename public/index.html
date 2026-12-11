@@ -7635,6 +7635,9 @@ function applyRoomState(data) {
       arcadePollIncomingInvites();
     }
     document.addEventListener('DOMContentLoaded',()=>{
+      // La notificación debe vivir fuera de los paneles que se ocultan al cambiar de menú.
+      const inviteToast=document.getElementById('arcade-invite-toast');
+      if(inviteToast && inviteToast.parentElement!==document.body) document.body.appendChild(inviteToast);
       document.getElementById('arcade-invite-send')?.addEventListener('click',arcadeSendPlayerInvite);
       document.getElementById('arcade-invite-accept')?.addEventListener('click',()=>arcadeRespondIncomingInvite('accepted'));
       document.getElementById('arcade-invite-reject')?.addEventListener('click',()=>arcadeRespondIncomingInvite('rejected'));
