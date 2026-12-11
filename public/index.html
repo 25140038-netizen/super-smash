@@ -7520,7 +7520,7 @@ function applyRoomState(data) {
       }catch(error){console.warn('No se pudo consultar la invitación Arcade:',error);}
     }
     async function arcadePollIncomingInvites(){
-      if(!sessionManager?.currentUser)return;
+      if(!sessionManager?.authenticated||sessionManager.isGuest||!sessionManager.currentUser)return;
       try{
         const result=await cloudApi('/api/arcade/invitations/inbox');
         const invites=Array.isArray(result.invitations)?result.invitations:[];
@@ -7565,9 +7565,10 @@ function applyRoomState(data) {
       if(arcadeInviteConn&&arcadeInviteConn!==conn){try{arcadeInviteConn.close();}catch(_){}}
       arcadeInviteConn=conn;
       const state={mode,amHost,hello:false,ready:false,started:false,helloSent:false};
+      const handshakeTimeout=setTimeout(()=>{if(!state.started){arcadeInviteStatus('La conexión tardó demasiado. Intenta enviar el reto otra vez.','text-rose-300');try{conn.close();}catch(_){}arcadeDestroyInvitePeer();}},20000);
       const begin=()=>{
         if(state.started||!state.hello||!state.ready||!conn.open)return;
-        state.started=true;
+        state.started=true;clearTimeout(handshakeTimeout);
         mpConn=conn;isHost=amHost;isOnlineMatch=true;isRoomMatch=false;isZombieMode=false;
         mpStateSequence=0;mpRemoteStateSequence=-1;mpLastRemoteStateAt=0;lastNetworkSyncAt=-Infinity;
         arcadePvpActive=true;
