@@ -733,6 +733,9 @@ app.post('/api/arcade/invitations', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Jugador, modo o conexión no válidos.' });
   }
   try {
+    const modeSettings = await pool.query("SELECT setting_value FROM ssi_global_settings WHERE setting_key='arcade_modes'");
+    const enabledModes = { ...ARCADE_DEFAULTS, ...(modeSettings.rows[0]?.setting_value || {}) };
+    if (enabledModes[mode] !== true) return res.status(403).json({ error: 'Ese modo de Arcade no está activo ahora.' });
     const target = await pool.query(
       'SELECT id, username FROM ssi_users WHERE username_key=$1',
       [username.toLowerCase()]
@@ -764,7 +767,7 @@ app.get('/api/arcade/invitations/inbox', requireAuth, async (req, res) => {
   try {
     await pool.query("UPDATE ssi_arcade_invitations SET status='expired' WHERE to_user_id=$1 AND status='pending' AND expires_at<=NOW()", [req.session.userId]);
     const result = await pool.query(
-      "SELECT i.id,i.mode,i.created_at,i.expires_at,u.username AS from_username FROM ssi_arcade_invitations i JOIN ssi_users u ON u.id=i.from_user_id WHERE i.to_user_id=$1 AND i.status='pending' AND i.expires_at>NOW() ORDER BY i.created_at DESC LIMIT 5",
+      "SELECT i.id,i.mode,i.from_peer_id,i.created_at,i.expires_at,u.username AS from_username FROM ssi_arcade_invitations i JOIN ssi_users u ON u.id=i.from_user_id WHERE i.to_user_id=$1 AND i.status='pending' AND i.expires_at>NOW() ORDER BY i.created_at DESC LIMIT 5",
       [req.session.userId]
     );
     res.set('Cache-Control', 'no-store');
