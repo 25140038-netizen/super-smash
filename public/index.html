@@ -402,7 +402,21 @@ Cambiar en Tienda <i class="fa-solid fa-arrow-right ml-1"></i></button></div><di
 <button id="btn-game-share" type="button" onclick="window.shareGameInvite?.()" class="rounded-xl border border-fuchsia-400/40 bg-fuchsia-950/60 hover:bg-fuchsia-900/70 px-3 py-3 text-xs font-black text-fuchsia-100 flex items-center justify-center gap-2"><i class="fa-solid fa-user-group"></i> INVITAR AMIGOS</button>
 </div>
 <p id="ssi-share-feedback" class="min-h-4 text-center text-[10px] text-emerald-300" aria-live="polite"></p>
-</div></div></div><div id="view-arcade" class="absolute inset-0 z-40 hidden bg-slate-950/95 backdrop-blur-md overflow-y-auto p-3 md:p-6"><div class="max-w-6xl mx-auto space-y-4"><div class="flex items-center justify-between gap-3"><div><div class="text-xs font-black tracking-[.25em] text-amber-300">SUPER SMASH ISLAND</div><h2 class="text-4xl font-black font-teko text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-fuchsia-300 to-cyan-300">ZONA DE JUEGOS ARCADE</h2><p class="text-xs text-slate-400">10 desafíos especiales. Elige un modo y demuestra tu habilidad.</p></div><button onclick="closeArcadeView()" class="rounded-xl bg-slate-800 border border-slate-600 px-4 py-2 text-white font-bold">Volver ✕</button></div><div id="arcade-admin-label" class="hidden rounded-xl border border-amber-400/50 bg-amber-950/40 px-4 py-3 text-amber-200 text-xs font-black tracking-widest">PANEL ADMIN: GESTIONAR MODOS</div><div id="arcade-modes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div><div id="arcade-empty" class="hidden rounded-2xl border border-slate-700 bg-slate-900 p-8 text-center text-slate-300">El administrador no ha activado modos de juego en este momento. ¡Vuelve pronto!</div></div></div>
+</div></div></div><div id="arcade-invite-toast" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[220] w-[min(94vw,390px)] rounded-xl border border-cyan-400/60 bg-slate-950/95 p-3 shadow-2xl shadow-cyan-950/60">
+  <div class="flex items-start gap-3"><div class="mt-1 text-cyan-300"><i class="fa-solid fa-gamepad text-xl"></i></div><div class="min-w-0 flex-1"><div class="text-[10px] font-black tracking-widest text-cyan-300">RETO DE ARCADE</div><div id="arcade-invite-toast-text" class="mt-1 text-sm font-bold text-white">Un jugador te invita.</div><div id="arcade-invite-toast-mode" class="mt-0.5 text-[10px] text-slate-400"></div></div></div>
+  <div class="mt-3 grid grid-cols-2 gap-2"><button id="arcade-invite-accept" type="button" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-black text-white">ACEPTAR</button><button id="arcade-invite-reject" type="button" class="rounded-lg border border-rose-500/50 bg-rose-950/60 px-3 py-2 text-xs font-black text-rose-200">RECHAZAR</button></div>
+</div>
+<div id="view-arcade" class="absolute inset-0 z-40 hidden bg-slate-950/95 backdrop-blur-md overflow-y-auto p-3 md:p-6"><div class="max-w-6xl mx-auto space-y-4"><div class="flex items-center justify-between gap-3"><div><div class="text-xs font-black tracking-[.25em] text-amber-300">SUPER SMASH ISLAND</div><h2 class="text-4xl font-black font-teko text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-fuchsia-300 to-cyan-300">ZONA DE JUEGOS ARCADE</h2><p class="text-xs text-slate-400">10 desafíos especiales. Elige un modo y demuestra tu habilidad.</p></div><button onclick="closeArcadeView()" class="rounded-xl bg-slate-800 border border-slate-600 px-4 py-2 text-white font-bold">Volver ✕</button></div><div id="arcade-invite-bar" class="rounded-xl border border-cyan-500/30 bg-slate-900/80 p-2.5">
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-[10px] font-black tracking-wider text-cyan-200 whitespace-nowrap"><i class="fa-solid fa-user-plus mr-1"></i> RETAR A UN JUGADOR</span>
+    <input id="arcade-invite-username" maxlength="16" autocomplete="off" placeholder="Nombre exacto del jugador" class="min-w-[130px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400">
+    <select id="arcade-invite-mode" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white">
+      <option value="zero">Gravedad Cero</option><option value="sudden">Muerte Instantánea</option><option value="titan">Modo Gigantes</option><option value="turbo">Modo Turbo</option><option value="vampire">Modo Vampiro</option>
+    </select>
+    <button id="arcade-invite-send" type="button" class="rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 px-3 py-2 text-xs font-black text-white"><i class="fa-solid fa-paper-plane mr-1"></i> INVITAR</button>
+  </div>
+  <p id="arcade-invite-status" class="mt-1 min-h-3 text-[10px] text-slate-400" aria-live="polite">Busca por el nombre exacto de la cuenta. La invitación caduca en 2 minutos.</p>
+</div><div id="arcade-admin-label" class="hidden rounded-xl border border-amber-400/50 bg-amber-950/40 px-4 py-3 text-amber-200 text-xs font-black tracking-widest">PANEL ADMIN: GESTIONAR MODOS</div><div id="arcade-modes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div><div id="arcade-empty" class="hidden rounded-2xl border border-slate-700 bg-slate-900 p-8 text-center text-slate-300">El administrador no ha activado modos de juego en este momento. ¡Vuelve pronto!</div></div></div>
 <div id="view-controls" class="view-panel absolute inset-0 bg-slate-950/95 backdrop-blur-md flex flex-col p-4 md:p-6 z-20 hidden overflow-y-auto"><div class="max-w-3xl w-full mx-auto my-auto space-y-4 pb-8"><div class="flex justify-between items-center mb-2"><div><h2 class="text-3xl md:text-4xl font-extrabold font-teko uppercase tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-400"><i class="fa-solid fa-sliders mr-2"></i>CONFIGURACIÓN DE CONTROLES</h2><p class="text-xs text-slate-400">Elige un tipo de control. Todos los ajustes se guardan automáticamente.</p></div><div class="flex items-center space-x-2"><button onclick="closeControlsView()" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold rounded-xl border border-slate-600 transition flex items-center space-x-1"><i class="fa-solid fa-arrow-left"></i><span>Volver</span></button><button onclick="resetAllControls()" class="px-3 py-1.5 bg-rose-900/60 hover:bg-rose-800 text-rose-300 text-xs font-bold rounded-xl border border-rose-700 transition flex items-center space-x-1"><i class="fa-solid fa-rotate-left"></i><span>Restablecer</span></button></div></div>
 <div class="grid grid-cols-3 gap-2 p-1.5 bg-slate-900/90 rounded-2xl border border-slate-800">
 <button id="ctrl-subtab-keyboard" onclick="setControlsSubTab('keyboard')" class="ctrl-subtab active py-2.5 px-1 rounded-xl text-xs md:text-sm font-extrabold uppercase tracking-wide transition-all flex items-center justify-center space-x-1.5"><i class="fa-solid fa-keyboard"></i><span>Teclado</span></button>
@@ -518,6 +532,15 @@ Guardar
     // La configuración y las plataformas se completan cuando sus datos ya existen.
     let arcadeConfig = null;
     let arcadeState = null;
+    let arcadeInvitePeer = null;
+    let arcadeInviteConn = null;
+    let arcadeInvitePollTimer = null;
+    let arcadeOutgoingPollTimer = null;
+    let arcadeOutgoingInviteId = null;
+    let arcadeIncomingInvitation = null;
+    let arcadeIncomingSeen = new Set();
+    let arcadePvpActive = false;
+
     let arcadeLastFrame = 0;
     let arcadeOriginalPlatforms = null;
     let layoutPending = false;
@@ -7451,6 +7474,142 @@ function applyRoomState(data) {
       renderArcadeModes();arcadeLoadCloudConfig();
     };
     window.closeArcadeView=function(){document.body.classList.remove('arcade-zone-active');document.getElementById('view-arcade')?.classList.add('hidden');document.getElementById('view-home')?.classList.remove('hidden');};
+    function arcadeInviteStatus(message, color='text-slate-400') {
+      const el=document.getElementById('arcade-invite-status');
+      if(el){el.className='mt-1 min-h-3 text-[10px] '+color;el.textContent=message;}
+    }
+    function arcadeInviteModeName(mode){return ({zero:'Gravedad Cero',sudden:'Muerte Instantánea',titan:'Modo Gigantes',turbo:'Modo Turbo',vampire:'Modo Vampiro'})[mode]||'Arcade';}
+    function arcadeDestroyInvitePeer(){
+      if(arcadeOutgoingPollTimer){clearInterval(arcadeOutgoingPollTimer);arcadeOutgoingPollTimer=null;}
+      if(arcadeInvitePeer){try{arcadeInvitePeer.destroy();}catch(_){} arcadeInvitePeer=null;}
+      arcadeInviteConn=null;
+    }
+    async function arcadeSendPlayerInvite(){
+      if(!requireAuthenticated())return;
+      const username=String(document.getElementById('arcade-invite-username')?.value||'').trim();
+      const mode=String(document.getElementById('arcade-invite-mode')?.value||'zero');
+      if(!username){arcadeInviteStatus('Escribe el nombre exacto del jugador.','text-amber-300');return;}
+      if(typeof Peer==='undefined'){arcadeInviteStatus('No se cargó la conexión de juego. Recarga la página.','text-rose-300');return;}
+      if(arcadePvpActive||isOnlineMatch){arcadeInviteStatus('Termina tu partida actual antes de enviar otro reto.','text-amber-300');return;}
+      arcadeDestroyInvitePeer();
+      arcadeInviteStatus('Conectando para preparar la invitación...','text-cyan-300');
+      const peer=new Peer({debug:0});arcadeInvitePeer=peer;
+      peer.on('open',async peerId=>{
+        if(arcadeInvitePeer!==peer)return;
+        try{
+          const result=await cloudApi('/api/arcade/invitations',{method:'POST',body:JSON.stringify({username,mode,peerId})});
+          arcadeOutgoingInviteId=result.id;
+          arcadeInviteStatus('Invitación enviada a '+result.username+'. Esperando respuesta...','text-cyan-300');
+          if(arcadeOutgoingPollTimer)clearInterval(arcadeOutgoingPollTimer);
+          arcadeOutgoingPollTimer=setInterval(()=>arcadePollOutgoingInvite(),1500);
+        }catch(error){arcadeInviteStatus(error.message||'No se pudo enviar la invitación.','text-rose-300');arcadeDestroyInvitePeer();}
+      });
+      peer.on('connection',conn=>{if(arcadeInvitePeer===peer)arcadeSetupInviteConnection(conn,true,mode);else try{conn.close();}catch(_){}});
+      peer.on('error',err=>{console.warn('Arcade invite PeerJS error:',err);arcadeInviteStatus('Error de conexión. Inténtalo otra vez.','text-rose-300');});
+    }
+    async function arcadePollOutgoingInvite(){
+      if(!arcadeOutgoingInviteId)return;
+      try{
+        const result=await cloudApi('/api/arcade/invitations/'+encodeURIComponent(arcadeOutgoingInviteId));
+        const invite=result.invitation;
+        if(invite.status==='accepted'){arcadeInviteStatus('¡Aceptó el reto! Abriendo el combate...','text-emerald-300');if(arcadeOutgoingPollTimer){clearInterval(arcadeOutgoingPollTimer);arcadeOutgoingPollTimer=null;}}
+        else if(invite.status==='rejected'||invite.status==='expired'){
+          arcadeInviteStatus(invite.status==='rejected'?'El jugador rechazó la invitación.':'La invitación expiró.','text-amber-300');
+          arcadeOutgoingInviteId=null;arcadeDestroyInvitePeer();
+        }
+      }catch(error){console.warn('No se pudo consultar la invitación Arcade:',error);}
+    }
+    async function arcadePollIncomingInvites(){
+      if(!sessionManager?.currentUser)return;
+      try{
+        const result=await cloudApi('/api/arcade/invitations/inbox');
+        const invites=Array.isArray(result.invitations)?result.invitations:[];
+        const next=invites.find(inv=>!arcadeIncomingSeen.has(inv.id));
+        if(next&&!arcadeIncomingInvitation){
+          arcadeIncomingInvitation=next;
+          const toast=document.getElementById('arcade-invite-toast');
+          const text=document.getElementById('arcade-invite-toast-text');
+          const mode=document.getElementById('arcade-invite-toast-mode');
+          if(text)text.textContent=String(next.from_username||'Un jugador')+' te reta a jugar.';
+          if(mode)mode.textContent=arcadeInviteModeName(next.mode)+' · Tienes 2 minutos para responder';
+          toast?.classList.remove('hidden');
+        }
+      }catch(error){if(error?.status!==401)console.warn('No se pudo revisar la bandeja de invitaciones:',error);}
+    }
+    async function arcadeRespondIncomingInvite(decision){
+      const invite=arcadeIncomingInvitation;if(!invite)return;
+      const toast=document.getElementById('arcade-invite-toast');
+      if(decision==='accepted'){
+        if(arcadePvpActive||isOnlineMatch||gameState==='PLAYING'||gameState==='ARCADE'){
+          arcadeInviteStatus('Vuelve al menú y termina tu partida antes de aceptar.','text-amber-300');return;
+        }
+        if(typeof Peer==='undefined'){arcadeInviteStatus('No se cargó la conexión de juego. Recarga la página.','text-rose-300');return;}
+        const peer=new Peer({debug:0});arcadeInvitePeer=peer;
+        peer.on('open',async peerId=>{
+          try{
+            await cloudApi('/api/arcade/invitations/'+encodeURIComponent(invite.id)+'/respond',{method:'POST',body:JSON.stringify({decision:'accepted',peerId})});
+            const conn=peer.connect(invite.from_peer_id,{reliable:true,serialization:'json'});
+            arcadeSetupInviteConnection(conn,false,invite.mode);
+            arcadeInviteStatus('Aceptaste el reto. Conectando con '+invite.from_username+'...','text-emerald-300');
+          }catch(error){arcadeInviteStatus(error.message||'No se pudo aceptar la invitación.','text-rose-300');arcadeDestroyInvitePeer();}
+        });
+        peer.on('error',err=>{console.warn('Arcade invite accept PeerJS error:',err);arcadeInviteStatus('No se pudo abrir la conexión del reto.','text-rose-300');});
+      }else{
+        try{await cloudApi('/api/arcade/invitations/'+encodeURIComponent(invite.id)+'/respond',{method:'POST',body:JSON.stringify({decision:'rejected'})});}
+        catch(error){console.warn('No se pudo rechazar invitación:',error);}
+      }
+      arcadeIncomingSeen.add(invite.id);arcadeIncomingInvitation=null;toast?.classList.add('hidden');
+    }
+    function arcadeSetupInviteConnection(conn,amHost,mode){
+      if(!conn)return;
+      if(arcadeInviteConn&&arcadeInviteConn!==conn){try{arcadeInviteConn.close();}catch(_){}}
+      arcadeInviteConn=conn;
+      const state={mode,amHost,hello:false,ready:false,started:false,helloSent:false};
+      const begin=()=>{
+        if(state.started||!state.hello||!state.ready||!conn.open)return;
+        state.started=true;
+        mpConn=conn;isHost=amHost;isOnlineMatch=true;isRoomMatch=false;isZombieMode=false;
+        mpStateSequence=0;mpRemoteStateSequence=-1;mpLastRemoteStateAt=0;lastNetworkSyncAt=-Infinity;
+        arcadePvpActive=true;
+        startArcadeMode(mode,null,true,amHost);
+        arcadeInviteStatus('Reto en curso contra '+(remotePlayerInfo.name||'tu rival')+'.','text-emerald-300');
+      };
+      conn.on('open',()=>{
+        const user=sessionManager.currentUser||{};
+        state.helloSent=true;
+        conn.send({type:'ARCADE_HELLO',protocol:MP_PROTOCOL,mode,name:user.username||'Jugador',charId:user.selectedChar||'warrior',accessories:getEquippedAccessoryIds(),avatarId:user.selectedAvatar||null});
+      });
+      conn.on('data',data=>{
+        if(!data||typeof data!=='object')return;
+        if(data.type==='ARCADE_HELLO'){
+          if(data.protocol!==MP_PROTOCOL||data.mode!==mode){try{conn.close();}catch(_){}return;}
+          remotePlayerInfo={name:String(data.name||'Rival').slice(0,24),charId:CHARACTERS[data.charId]?data.charId:'warrior',accessories:Array.isArray(data.accessories)?data.accessories.filter(id=>ACCESSORIES.some(a=>a.id===id)):[],avatarId:PROFILE_AVATAR_BY_ID[data.avatarId]?data.avatarId:null};
+          state.hello=true;
+          try{conn.send({type:'ARCADE_READY',protocol:MP_PROTOCOL,mode});}catch(_){}
+          begin();
+        }else if(data.type==='ARCADE_READY'){
+          if(data.protocol!==MP_PROTOCOL||data.mode!==mode)return;
+          state.ready=true;begin();
+        }else if(arcadePvpActive&&mpConn===conn){handleNetworkData(data);}
+      });
+      conn.on('close',()=>{
+        if(arcadeInviteConn===conn)arcadeInviteConn=null;
+        if(mpConn===conn)mpConn=null;
+        if(arcadePvpActive&&gameState==='ARCADE'){arcadePvpActive=false;isOnlineMatch=false;arcadeEnd('Tu rival se desconectó. ¡Victoria!',true);}
+      });
+      conn.on('error',err=>console.warn('Arcade P2P connection error:',err));
+    }
+    function arcadeStartInvitePolling(){
+      if(arcadeInvitePollTimer)return;
+      arcadeInvitePollTimer=setInterval(arcadePollIncomingInvites,1100);
+      arcadePollIncomingInvites();
+    }
+    document.addEventListener('DOMContentLoaded',()=>{
+      document.getElementById('arcade-invite-send')?.addEventListener('click',arcadeSendPlayerInvite);
+      document.getElementById('arcade-invite-accept')?.addEventListener('click',()=>arcadeRespondIncomingInvite('accepted'));
+      document.getElementById('arcade-invite-reject')?.addEventListener('click',()=>arcadeRespondIncomingInvite('rejected'));
+      arcadeStartInvitePolling();
+    });
     function renderArcadeModes(){const grid=document.getElementById('arcade-modes-grid'),empty=document.getElementById('arcade-empty'),adminLabel=document.getElementById('arcade-admin-label');if(!grid)return;const admin=arcadeIsAdmin();adminLabel?.classList.toggle('hidden',!admin);grid.innerHTML='';const visible=ARCADE_MODES.filter(m=>admin||arcadeConfig[m.id]===true);empty?.classList.toggle('hidden',visible.length!==0);visible.forEach(m=>{const on=arcadeConfig[m.id]===true,card=document.createElement('article');card.className='glass-panel rounded-2xl border border-slate-700 p-4 flex flex-col gap-3';card.innerHTML=`<div class="flex items-center gap-3"><div class="w-12 h-12 rounded-xl bg-gradient-to-br from-fuchsia-600 to-cyan-600 flex items-center justify-center text-2xl"><i class="fa-solid ${m.icon}"></i></div><div class="min-w-0 flex-1"><h3 class="font-black text-white">${m.name}</h3><p class="text-[10px] text-cyan-300 font-bold">${m.sub}</p></div><span class="text-[10px] font-black ${on?'text-emerald-300':'text-slate-500'}">${on?'ACTIVO':'OFF'}</span></div><p class="text-xs text-slate-400 flex-1">${m.desc}</p><div class="flex gap-2">${admin?`<button data-toggle="${m.id}" class="flex-1 rounded-xl px-3 py-2 text-xs font-black ${on?'bg-rose-600/20 text-rose-200 border border-rose-500/40':'bg-emerald-600/20 text-emerald-200 border border-emerald-500/40'}">${on?'DESACTIVAR':'ACTIVAR'}</button>`:''}<button data-play="${m.id}" ${!on?'disabled':''} class="flex-1 rounded-xl px-3 py-2 text-xs font-black bg-gradient-to-r from-cyan-600 to-blue-600 text-white disabled:opacity-30 disabled:cursor-not-allowed">JUGAR <i class="fa-solid fa-play ml-1"></i></button></div>`;grid.appendChild(card);});grid.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async()=>{const id=b.dataset.toggle;if(!ARCADE_MODES.some(m=>m.id===id))return;const next={...arcadeConfig,[id]:!arcadeConfig[id]};b.disabled=true;try{const result=await cloudApi('/api/admin/arcade/config',{method:'PUT',body:JSON.stringify({config:next})});arcadeConfig={...arcadeDefaultConfig(),...(result.config||next)};try{localStorage.setItem(ARCADE_KEY,JSON.stringify(arcadeConfig));}catch(_){}renderArcadeModes();}catch(error){alert(error.message||'No se pudo guardar la configuración global de Arcade.');b.disabled=false;}});grid.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>startArcadeMode(b.dataset.play));}
     function arcadeResetModifiers(){
       GRAVITY=0.5;
@@ -7459,12 +7618,12 @@ function applyRoomState(data) {
     function arcadeSetPlatforms(items){
       platforms.splice(0,platforms.length,...items.map(p=>({...p})));
     }
-    function startArcadeMode(id, preserveCharacterId=null){
+    function startArcadeMode(id, preserveCharacterId=null, pvp=false, amHost=true){
       if(!arcadeConfig[id]&&!arcadeIsAdmin()) return;
       lastMatchType = 'arcade';
       const mode=ARCADE_MODES.find(m=>m.id===id); if(!mode) return;
       audio?.init?.(); document.body.classList.add('arcade-zone-active'); stopBattleIntro(); arcadeResetModifiers();
-      isOnlineMatch=false; isRoomMatch=false; inQueue=false; roomGameStarted=false;
+      isOnlineMatch=!!pvp; isHost=!!amHost; arcadePvpActive=!!pvp; isRoomMatch=false; inQueue=false; roomGameStarted=false;
       isZombieMode=false; zombies=[]; setZombieHud(false); window.roomFighters=[];
       player2=null;
       document.body.classList.remove('battle-active');
@@ -7476,13 +7635,41 @@ function applyRoomState(data) {
       document.getElementById('hud-overlay')?.classList.remove('hidden'); document.getElementById('hud-char-name').textContent=mode.name;
       document.getElementById('hud-difficulty-tag').textContent='ARCADE';
       const arcadeCharacter=getCharacterForAccount(equippedId);
-      player1=new Fighter(false,'normal',1,arcadeCharacter);
-      player1.colorMain=arcadeCharacter.colorMain;
-      player1.colorSec=arcadeCharacter.colorSec;
-      player1.arcadeCharacterId=equippedId;
-      player1.accessoryIds=getEquippedAccessoryIds();
-      player2=id==='lava'?null:new Fighter(true,'normal',2,CHARACTERS.warrior);
-      if(player2){ const botLook=getBotLookFor(arcadeCharacter); if(botLook) applyBotLook(player2,botLook); }
+      const user=sessionManager.currentUser||{};
+      if(pvp){
+        const opponentCharacter=getCharacterForAccount(remotePlayerInfo.charId,remotePlayerInfo.name);
+        if(amHost){
+          player1=new Fighter(false,'normal',1,arcadeCharacter);
+          player2=new Fighter(false,'normal',2,opponentCharacter);
+          player1.name=user.username||'Jugador';player2.name=remotePlayerInfo.name||'Rival';
+          player1.accessoryIds=getEquippedAccessoryIds();player2.accessoryIds=remotePlayerInfo.accessories||[];
+          player2.isRemote=true;
+        }else{
+          player1=new Fighter(false,'normal',1,opponentCharacter);
+          player2=new Fighter(false,'normal',2,arcadeCharacter);
+          player1.name=remotePlayerInfo.name||'Rival';player2.name=user.username||'Jugador';
+          player1.accessoryIds=remotePlayerInfo.accessories||[];player2.accessoryIds=getEquippedAccessoryIds();
+          player1.isRemote=true;
+        }
+      }else{
+        player1=new Fighter(false,'normal',1,arcadeCharacter);
+        player1.name=user.username||'Jugador';
+        player1.accessoryIds=getEquippedAccessoryIds();
+        player2=id==='lava'?null:new Fighter(true,'normal',2,CHARACTERS.warrior);
+        if(player2){ const botLook=getBotLookFor(arcadeCharacter); if(botLook) applyBotLook(player2,botLook); }
+      }
+      const player1Look=pvp&&!amHost?getCharacterForAccount(remotePlayerInfo.charId,remotePlayerInfo.name):arcadeCharacter;
+      player1.colorMain=player1Look.colorMain;player1.colorSec=player1Look.colorSec;
+      player1.arcadeCharacterId=pvp&&!amHost?remotePlayerInfo.charId:equippedId;
+      if(player2){
+        const player2Look=pvp&&amHost?getCharacterForAccount(remotePlayerInfo.charId,remotePlayerInfo.name):arcadeCharacter;
+        player2.colorMain=player2Look.colorMain;player2.colorSec=player2Look.colorSec;
+        player2.arcadeCharacterId=pvp&&amHost?remotePlayerInfo.charId:equippedId;
+        if(pvp)player2.isRemote=!!amHost;
+      }
+      const label1=document.getElementById('hud-p1-user-label');if(label1)label1.textContent=player1.name.toUpperCase();
+      const label2=document.getElementById('hud-bot-name');if(label2&&player2)label2.textContent=player2.name.toUpperCase();
+      const tag=document.getElementById('hud-difficulty-tag');if(tag)tag.textContent=pvp?'ARCADE 1 VS 1':'ARCADE';
       player1.x=440; player1.y=416;
       if(player2){player2.x=800;player2.y=416;}
       player1.stocks=3; player1.damage=0;
@@ -7629,14 +7816,14 @@ function applyRoomState(data) {
     }
     function updateArcadeGame(now){const a=arcadeState;if(!a||a.ended)return;const dt=Math.min(2,(now-(arcadeLastFrame||now))/16.667);arcadeLastFrame=now;a.frame++;a.elapsed=(now-a.start)/1000;const id=a.id;
       if(id==='lava'){updateLavaParkour(a,dt,now);if(a.ended)return;}
-      else {player1.update(player2);player2.update(player1);if(id==='bomb'){if(a.frame%38===0)a.bombs.push({x:60+Math.random()*1160,y:-30,r:17,vy:3+Math.random()*3});a.bombs.forEach(b=>{b.y+=b.vy*dt;if(b.y>600){b.dead=true;}if(player1&&Math.hypot((player1.x+player1.width/2)-b.x,(player1.y+player1.height/2)-b.y)<42){player1.applyKnockback?.(18,18,1,-90,player2,'ranged');b.dead=true;}else if(player2&&Math.hypot((player2.x+player2.width/2)-b.x,(player2.y+player2.height/2)-b.y)<42){player2.applyKnockback?.(18,18,1,-90,player1,'ranged');b.dead=true;}});a.bombs=a.bombs.filter(b=>!b.dead);}
+      else {player1.update(player2);player2.update(player1);if(isArcadePvp)syncNetworkState(now);if(id==='bomb'){if(a.frame%38===0)a.bombs.push({x:60+Math.random()*1160,y:-30,r:17,vy:3+Math.random()*3});a.bombs.forEach(b=>{b.y+=b.vy*dt;if(b.y>600){b.dead=true;}if(player1&&Math.hypot((player1.x+player1.width/2)-b.x,(player1.y+player1.height/2)-b.y)<42){player1.applyKnockback?.(18,18,1,-90,player2,'ranged');b.dead=true;}else if(player2&&Math.hypot((player2.x+player2.width/2)-b.x,(player2.y+player2.height/2)-b.y)<42){player2.applyKnockback?.(18,18,1,-90,player1,'ranged');b.dead=true;}});a.bombs=a.bombs.filter(b=>!b.dead);}
         if(id==='coin'){if(a.elapsed>=60){arcadeEnd(`Tiempo terminado. Recogiste ${a.coins/5} monedas`,true);return;}if(a.frame%24===0)a.coinsDrop.push({x:50+Math.random()*1180,y:-20,vy:2+Math.random()*2});a.coinsDrop.forEach(c=>{c.y+=c.vy*dt;if(c.y>590)c.dead=true;if(Math.hypot((player1.x+player1.width/2)-c.x,(player1.y+player1.height/2)-c.y)<34){a.coins+=5;c.dead=true;}});a.coinsDrop=a.coinsDrop.filter(c=>!c.dead);}
         if(id==='floor'){[player1,player2].forEach((f,i)=>{if(!f)return;const key=i?'groundTimer2':'groundTimer';if(f.grounded){a[key]=(a[key]||0)+dt/60;if(a[key]>1.5){f.damage+=.8*dt;f.vy=-9;a[key]=0;}}else a[key]=0;});}
-        if(id==='vampire'){if(player1.activeHitbox)a.lastAttack=now;if(now-a.lastAttack>5000)player1.damage+=.12*dt;const dealt=Math.max(0,(player2.damage||0)-a.lastOpponentDamage);if(dealt>0)player1.damage=Math.max(0,player1.damage-dealt*.35);a.lastOpponentDamage=player2.damage||0;}
+        if(id==='vampire'){if(isArcadePvp){[player1,player2].forEach((fighter,i)=>{const attackKey=i?'lastAttack2':'lastAttack1',damageKey=i?'lastOpponentDamage2':'lastOpponentDamage1',opponent=i?player1:player2;if(fighter.activeHitbox)a[attackKey]=now;if(now-(a[attackKey]||now)>5000)fighter.damage+=.12*dt;const dealt=Math.max(0,(opponent.damage||0)-(a[damageKey]||0));if(dealt>0)fighter.damage=Math.max(0,fighter.damage-dealt*.35);a[damageKey]=opponent.damage||0;});}else{if(player1.activeHitbox)a.lastAttack=now;if(now-a.lastAttack>5000)player1.damage+=.12*dt;const dealt=Math.max(0,(player2.damage||0)-a.lastOpponentDamage);if(dealt>0)player1.damage=Math.max(0,player1.damage-dealt*.35);a.lastOpponentDamage=player2.damage||0;}}
         if(id==='sudden'){[player1,player2].forEach(f=>{if(f.damage>300)f.stocks=0;});}
         if(id==='boss'){if(player2.damage>=100||player2.stocks<=0){a.bossWave++;player2.damage=0;player2.stocks=3;player2.x=800;player2.y=390;player2.vx=player2.vy=0;player2.invulnerableTimer=90;player2.name=`JEFE ${a.bossWave}`;player2.width*=1.08;player2.height*=1.08;}if(a.bossWave>5){arcadeEnd('¡Derrotaste a todos los jefes!',true);return;}}
         if(id==='titan'||id==='turbo'){/* modificadores de atributos activos durante toda la ronda */}
-        if(player1.stocks<=0){arcadeEnd('Has sido derrotado.');return;}if(player2.stocks<=0&&id!=='boss'){arcadeEnd('¡Victoria!',true);return;}
+        if(isArcadePvp&&(player1.stocks<=0||player2.stocks<=0)){const localFighter=isHost?player1:player2;const winner=player1.stocks<=0?player2:player1;const won=winner===localFighter;arcadeEnd(won?'¡Ganaste el reto!':'Tu rival ganó el reto.',won);return;}if(player1.stocks<=0){arcadeEnd('Has sido derrotado.');return;}if(player2.stocks<=0&&id!=='boss'){arcadeEnd('¡Victoria!',true);return;}
       }
       updateProjectiles();updateParticles();updateHUD();
     }
