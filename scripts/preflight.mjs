@@ -15,7 +15,7 @@ const html = read('public/index.html');
 const sw = read('public/sw.js');
 const manifest = JSON.parse(read('public/manifest.json'));
 
-check('Node.js 20 o superior', Number(String(pkg.engines?.node || '').match(/\\d+/)?.[0] || 0) >= 20, 'El proyecto declara Node >=20.');
+check('Node.js 20 o superior', Number(String(pkg.engines?.node || '').match(/\d+/)?.[0] || 0) >= 20, 'El proyecto declara Node >=20.');
 check('Sesiones protegidas en producción', server.includes("SESSION_SECRET.length < 32") && server.includes('httpOnly: true') && server.includes('secure: IS_PRODUCTION'), 'Se exige secreto robusto y cookie HTTP-only/secure.');
 check('Contraseñas con hash', server.includes('bcrypt.hash(password, 12)') && server.includes('bcrypt.compare(password, row.password_hash)'), 'Registro e inicio usan bcrypt.');
 check('Límites de solicitudes', server.includes('authLimiter') && server.includes('matchLimiter'), 'Se encontraron limitadores para autenticación y partidas.');
@@ -33,6 +33,6 @@ for (const item of checks) {
   console.log(`[${status}] ${item.label}: ${item.detail}`);
   if (!item.ok) failed++;
 }
-console.log(`\\nResultado: ${checks.length - failed}/${checks.length} comprobaciones estáticas correctas.`);
+console.log(`\nResultado: ${checks.length - failed}/${checks.length} comprobaciones estáticas correctas.`);
 if (failed) process.exitCode = 1;
 else console.log('Nota: esto no sustituye las pruebas manuales de navegador, móvil y multijugador.');
