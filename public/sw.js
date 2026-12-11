@@ -1,5 +1,5 @@
 /* Super Smash Island PWA Service Worker */
-const CACHE_VERSION = 'ssi-pwa-v16-dispatch-order';
+const CACHE_VERSION = 'ssi-pwa-v17-cached-launch-shell';
 const APP_CACHE = `${CACHE_VERSION}-app`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 const CORE_FILES = [
@@ -66,7 +66,39 @@ self.addEventListener('fetch', event => {
   if (!['http:', 'https:'].includes(url.protocol)) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, './index.html').catch(() => caches.match('./index.html')));
+    const refresh = fetch(request).then(async response => {
+      if (!response || !response.ok) return response;
+      const type = response.headers.get('content-type') || '';
+      if (!type.includes('text/html')) return response;
+      const body = await response.clone().text();
+      if (body.includes('name="ssi-build"') && body.includes('id="gameCanvas"')) {
+        const cache = await caches.open(APP_CACHE);
+        await Promise.all([
+          cache.put('./', response.clone()),
+          cache.put('./index.html', response.clone())
+        ]);
+      }
+      return response;
+    });
+    event.waitUntil(refresh.catch(() => {}));
+    event.respondWith((async () => {
+      const cached = await caches.match(request, { ignoreSearch: true })
+        || await caches.match('./index.html')
+        || await caches.match('./');
+      if (cached) return cached;
+      try {
+        const response = await refresh;
+        if (response && response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
+          const body = await response.clone().text();
+          if (body.includes('name="ssi-build"') && body.includes('id="gameCanvas"')) return response;
+        }
+        return await caches.match('./index.html') || response;
+      } catch (_) {
+        return await caches.match('./index.html') || new Response('Super Smash Island no está disponible todavía. Conéctate a internet y vuelve a intentarlo.', {
+          status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      }
+    })());
     return;
   }
 
