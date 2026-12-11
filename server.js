@@ -723,7 +723,7 @@ app.post('/api/admin/claim', requireAuth, authLimiter, async (req, res) => {
 
 const ARCADE_MODE_IDS = ['lava','zero','sudden','bomb','floor','coin','titan','turbo','vampire','boss'];
 const ARCADE_DEFAULTS = Object.fromEntries(ARCADE_MODE_IDS.map(id => [id, ['lava','zero'].includes(id)]));
-const ARCADE_PVP_INVITE_MODES = new Set(['zero','sudden','titan','turbo','vampire']);
+const ARCADE_PVP_INVITE_MODES = new Set(['lava','zero','sudden','titan','turbo','vampire']);
 
 app.post('/api/arcade/invitations', requireAuth, async (req, res) => {
   const username = String(req.body?.username || '').trim().slice(0, 16);
