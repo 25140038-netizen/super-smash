@@ -4,10 +4,14 @@
   "private": true,
   "type": "module",
   "description": "Super Smash Island with cloud accounts, unique usernames, and PostgreSQL-backed profiles.",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js"
+    "check": "node --check server.js",
+    "preflight": "node --check server.js && node scripts/preflight.mjs",
+    "test": "npm run preflight"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
