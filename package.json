@@ -11,7 +11,8 @@
     "start": "node server.js",
     "check": "node --check server.js",
     "preflight": "node --check server.js && node scripts/preflight.mjs",
-    "test": "npm run preflight"
+    "test": "npm run preflight",
+    "prestart": "npm test"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
