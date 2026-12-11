@@ -4,7 +4,32 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0878ff">
-  <title>Super Smash Island</title>
+  <meta name="description" content="Conoce Super Smash Island, un videojuego gratuito de combates 2D para navegador con desafíos arcade, partidas contra bots y opciones multijugador.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <link rel="canonical" href="https://super-smash-island.onrender.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Super Smash Island">
+  <meta property="og:title" content="Super Smash Island | Página oficial de acceso">
+  <meta property="og:description" content="Descubre el juego, conoce sus modos y entra a la arena de Super Smash Island.">
+  <meta property="og:url" content="https://super-smash-island.onrender.com/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Super Smash Island | Página oficial de acceso",
+    "url": "https://super-smash-island.onrender.com/",
+    "description": "Página de acceso e información de Super Smash Island, un videojuego gratuito de combates 2D para navegador.",
+    "inLanguage": "es-MX",
+    "about": {
+      "@type": "VideoGame",
+      "name": "Super Smash Island",
+      "url": "https://super-smash.onrender.com/",
+      "gamePlatform": "Web browser",
+      "genre": ["Fighting game", "Arcade"]
+    }
+  }
+  </script>
+  <title>Super Smash Island | Página oficial de acceso</title>
 
   <style>
     * {
@@ -14,7 +39,8 @@
     body {
       margin: 0;
       min-height: 100vh;
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: auto;
       font-family: Arial, Helvetica, sans-serif;
       color: white;
       background: #080d1c;
@@ -48,9 +74,9 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-start;
       text-align: center;
-      padding: 25px;
+      padding: clamp(42px, 8vh, 90px) 22px 28px;
       position: relative;
     }
 
@@ -106,9 +132,36 @@
       color: #ffffffdf;
     }
 
+    .enter-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 22px;
+      padding: 12px 24px;
+      border-radius: 12px;
+      color: #07111f;
+      background: #ffe45c;
+      font-weight: 900;
+      text-decoration: none;
+      box-shadow: 0 5px 0 #a98218;
+    }
+    .enter-link:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+    .game-info {
+      width: min(100%, 760px);
+      margin: 42px auto 0;
+      padding: 22px;
+      border: 1px solid #ffffff35;
+      border-radius: 18px;
+      background: #07111fcc;
+      text-align: left;
+      line-height: 1.65;
+    }
+    .game-info h1 { margin: 0 0 12px; font-size: clamp(22px, 4vw, 30px); }
+    .game-info h2 { margin: 20px 0 6px; font-size: 18px; color: #ffe45c; }
+    .game-info p { margin: 8px 0; color: #e5e7eb; }
+    .game-info a { color: #93c5fd; text-decoration: underline; }
     .small {
-      position: absolute;
-      bottom: 22px;
+      margin-top: 30px;
       font-size: 11px;
       letter-spacing: 2px;
       color: #ffffff99;
@@ -133,9 +186,20 @@
 
     <div class="loader"></div>
 
-    <div id="status">Preparando la entrada...</div>
+    <div id="status" role="status" aria-live="polite">Preparando la entrada...</div>
+    <a class="enter-link" href="https://super-smash.onrender.com/">ENTRAR AL JUEGO</a>
 
-    <div class="small">PREPARANDO LA ISLA DE COMBATE</div>
+    <section class="game-info" aria-labelledby="about-title">
+      <h1 id="about-title">¿Qué es Super Smash Island?</h1>
+      <p>Super Smash Island es un videojuego gratuito de combates 2D que se juega directamente desde el navegador. Entra a la arena, elige cómo quieres jugar y mejora tu colección mientras avanzas.</p>
+      <h2>Modos y desafíos</h2>
+      <p>Puedes encontrar combates contra bots con distintos niveles de dificultad, desafíos arcade y un modo de supervivencia por oleadas de zombis. También hay opciones multijugador para enfrentarte a otras personas y compartir partidas con amigos.</p>
+      <h2>Juega desde tu navegador</h2>
+      <p>No necesitas buscar otra página para comenzar. Cuando el servidor del juego esté disponible, esta pantalla te llevará automáticamente al juego principal. Si prefieres, puedes entrar con el botón de arriba.</p>
+      <p><a href="https://super-smash.onrender.com/">Abrir Super Smash Island, juego principal</a></p>
+    </section>
+
+    <div class="small">EMCA-STUDIOS · SUPER SMASH ISLAND</div>
   </main>
 
   <script>
