@@ -7642,14 +7642,19 @@ function applyRoomState(data) {
       arcadeInvitePollTimer=setInterval(arcadePollIncomingInvites,1100);
       arcadePollIncomingInvites();
     }
-    document.addEventListener('DOMContentLoaded',()=>{
-      // La notificación debe vivir fuera de los paneles que se ocultan al cambiar de menú.
+    function arcadeInitInviteSystem(){
+      // Funciona aunque este script se ejecute después de DOMContentLoaded.
       arcadeEnsureInviteToastLayer();
       document.getElementById('arcade-invite-send')?.addEventListener('click',arcadeSendPlayerInvite);
       document.getElementById('arcade-invite-accept')?.addEventListener('click',()=>arcadeRespondIncomingInvite('accepted'));
       document.getElementById('arcade-invite-reject')?.addEventListener('click',()=>arcadeRespondIncomingInvite('rejected'));
       arcadeStartInvitePolling();
-    });
+    }
+    if(document.readyState==='loading'){
+      document.addEventListener('DOMContentLoaded',arcadeInitInviteSystem,{once:true});
+    }else{
+      arcadeInitInviteSystem();
+    }
     function renderArcadeModes(){const grid=document.getElementById('arcade-modes-grid'),empty=document.getElementById('arcade-empty'),adminLabel=document.getElementById('arcade-admin-label');if(!grid)return;const admin=arcadeIsAdmin();const inviteModeSelect=document.getElementById('arcade-invite-mode');if(inviteModeSelect){let firstEnabled='';inviteModeSelect.querySelectorAll('option').forEach(option=>{const enabled=arcadeConfig[option.value]===true;option.disabled=!enabled;if(enabled&&!firstEnabled)firstEnabled=option.value;});if(inviteModeSelect.selectedOptions[0]?.disabled&&firstEnabled)inviteModeSelect.value=firstEnabled;}adminLabel?.classList.toggle('hidden',!admin);grid.innerHTML='';const visible=ARCADE_MODES.filter(m=>admin||arcadeConfig[m.id]===true);empty?.classList.toggle('hidden',visible.length!==0);visible.forEach(m=>{const on=arcadeConfig[m.id]===true,card=document.createElement('article');card.className='glass-panel rounded-2xl border border-slate-700 p-4 flex flex-col gap-3';card.innerHTML=`<div class="flex items-center gap-3"><div class="w-12 h-12 rounded-xl bg-gradient-to-br from-fuchsia-600 to-cyan-600 flex items-center justify-center text-2xl"><i class="fa-solid ${m.icon}"></i></div><div class="min-w-0 flex-1"><h3 class="font-black text-white">${m.name}</h3><p class="text-[10px] text-cyan-300 font-bold">${m.sub}</p></div><span class="text-[10px] font-black ${on?'text-emerald-300':'text-slate-500'}">${on?'ACTIVO':'OFF'}</span></div><p class="text-xs text-slate-400 flex-1">${m.desc}</p><div class="flex gap-2">${admin?`<button data-toggle="${m.id}" class="flex-1 rounded-xl px-3 py-2 text-xs font-black ${on?'bg-rose-600/20 text-rose-200 border border-rose-500/40':'bg-emerald-600/20 text-emerald-200 border border-emerald-500/40'}">${on?'DESACTIVAR':'ACTIVAR'}</button>`:''}<button data-play="${m.id}" ${!on?'disabled':''} class="flex-1 rounded-xl px-3 py-2 text-xs font-black bg-gradient-to-r from-cyan-600 to-blue-600 text-white disabled:opacity-30 disabled:cursor-not-allowed">JUGAR <i class="fa-solid fa-play ml-1"></i></button></div>`;grid.appendChild(card);});grid.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=async()=>{const id=b.dataset.toggle;if(!ARCADE_MODES.some(m=>m.id===id))return;const next={...arcadeConfig,[id]:!arcadeConfig[id]};b.disabled=true;try{const result=await cloudApi('/api/admin/arcade/config',{method:'PUT',body:JSON.stringify({config:next})});arcadeConfig={...arcadeDefaultConfig(),...(result.config||next)};try{localStorage.setItem(ARCADE_KEY,JSON.stringify(arcadeConfig));}catch(_){}renderArcadeModes();}catch(error){alert(error.message||'No se pudo guardar la configuración global de Arcade.');b.disabled=false;}});grid.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>startArcadeMode(b.dataset.play));}
     function arcadeResetModifiers(){
       GRAVITY=0.5;
