@@ -96,6 +96,15 @@ app.use(session({
   }
 }));
 
+// Las respuestas de cuenta, inventario, ranking y partidas nunca deben quedar
+// almacenadas por cachés intermedias o navegadores compartidos.
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Vary', 'Cookie');
+  next();
+});
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 12,
