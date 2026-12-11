@@ -7722,7 +7722,7 @@ function applyRoomState(data) {
       if(!arcadeState||arcadeState.ended)return;
       const endedState=arcadeState;
       endedState.ended=true;gameState='GAMEOVER';arcadeResetModifiers();
-      if(arcadePvpActive&&endedState.id==='lava'&&isHost&&mpConn?.open){try{mpConn.send({type:'ARCADE_PARKOUR_END'});}catch(_){}}
+      if(arcadePvpActive&&endedState.id==='lava'&&mpConn?.open){try{mpConn.send({type:'ARCADE_PARKOUR_END'});}catch(_){}}
       if(arcadePvpActive){arcadePvpActive=false;arcadeRoomWaiting=!!(mpConn&&mpConn.open&&arcadeInvitePeer&&!arcadeInvitePeer.destroyed);arcadeRoomMode=endedState.id;arcadeRoomLocalReady=false;arcadeRoomRemoteReady=false;}
       // Present the result immediately. Saving rewards can take time when
       // Render is waking up, but must never block the defeat screen or controls.
