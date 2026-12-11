@@ -28,6 +28,9 @@ check('PWA configurada', html.includes('./manifest.json') && html.includes("navi
 check('Manifest con alcance coherente', manifest.scope === './' && manifest.start_url.startsWith('./'), 'start_url y scope son relativos a la app.');
 check('Shell offline cacheado', sw.includes("'./index.html'") && sw.includes("'./manifest.json'") && sw.includes('request.mode === \'navigate\''), 'El Service Worker incluye el HTML y navegación offline.');
 check('La caché no sustituye el shell por HTML genérico', sw.includes('name="ssi-build"') && sw.includes('id="gameCanvas"'), 'Solo acepta HTML que contiene los marcadores del juego.');
+check('Cola offline persistente', html.includes("indexedDB.open('super-smash-island-offline',1)") && html.includes("createObjectStore('events'") && html.includes("createObjectStore('profiles'"), 'La cola de eventos y el perfil local usan IndexedDB.');
+check('Migración de cola offline anterior', html.includes('localStorage.removeItem(legacyKey)') && html.includes('store.put({key:username+\':\'+event.id'), 'Los eventos guardados en la versión anterior se migran a IndexedDB.');
+check('No se descartan eventos offline rechazados', html.includes('if(bad.size||(!ok.size&&!bad.size))break;') && html.includes('await this.removeOfflineEvents([...ok])'), 'Solo se eliminan de la cola los eventos confirmados por el servidor.');
 
 let failed = 0;
 for (const item of checks) {
