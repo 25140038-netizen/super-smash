@@ -1906,7 +1906,7 @@ Guardar
       } else {
         showGamepadLegend(false);
       }
-      const inGame = (gameState === 'PLAYING' || gameState === 'INTRO');
+      const inGame = (gameState === 'PLAYING' || gameState === 'INTRO' || gameState === 'ARCADE');
       if (inGame) {
         updateGamepadInputs(pad);
         if (wasGpButtonPressed(pad, gamepadConfig.bindings.pause.button)) togglePause();
