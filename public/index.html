@@ -1127,6 +1127,7 @@ Guardar
         this.isOfflineAccount = false; this.offlineAccountUsername = null;
         this._saveTimer = null;
         this._saveVersion = 0;
+        this._offlineDbPromise = null;
         // Evita que una respuesta antigua de /auth/me pise un inicio de sesión
         // que el jugador acaba de completar.
         this._authGeneration = 0;
@@ -1147,7 +1148,7 @@ Guardar
             toggleAuthGate(false);
             return;
           }
-          if (error?.status !== 401 && (this.loadOfflineAccountProfile() || this.loadGuestProfile())) {
+          if (error?.status !== 401 && ((await this.loadOfflineAccountProfile()) || this.loadGuestProfile())) {
             toggleAuthGate(false);
             this.setOfflineIndicator(true);
             showCloudAuthMessage('Sin internet: se cargó tu último perfil guardado en este dispositivo. Tus partidas, copas, monedas y compras nuevas se guardarán como progreso local sin conexión.', true);
@@ -1162,13 +1163,102 @@ Guardar
           }
         }
       }
-      offlineStorageKey(username) { return `ssi_offline_profile_${String(username||'guest').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,16)}`; }
-      offlineQueueKey(username) { return `ssi_offline_queue_${String(username||'guest').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,16)}`; }
-      readOfflineQueue() { try { const q=JSON.parse(localStorage.getItem(this.offlineQueueKey(this.offlineAccountUsername||this.currentUser?.username))||'[]'); return Array.isArray(q)?q:[]; } catch(_) { return []; } }
-      enqueueOfflineEvent(event) {
+      offlineStorageKey(username) { return 'ssi_offline_profile_' + String(username||'guest').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,16); }
+      offlineQueueKey(username) { return 'ssi_offline_queue_' + String(username||'guest').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,16); }
+      offlineDb() {
+        if(this._offlineDbPromise)return this._offlineDbPromise;
+        this._offlineDbPromise=new Promise((resolve,reject)=>{
+          if(!('indexedDB' in window)){reject(new Error('IndexedDB no está disponible'));return;}
+          const request=indexedDB.open('super-smash-island-offline',1);
+          request.onupgradeneeded=()=>{
+            const db=request.result;
+            if(!db.objectStoreNames.contains('events')){
+              const store=db.createObjectStore('events',{keyPath:'key'});
+              store.createIndex('username','username',{unique:false});
+            }
+            if(!db.objectStoreNames.contains('profiles'))db.createObjectStore('profiles',{keyPath:'username'});
+          };
+          request.onsuccess=()=>{
+            const db=request.result;db.onversionchange=()=>db.close();
+            try{navigator.storage?.persist?.().catch(()=>{});}catch(_){}
+            resolve(db);
+          };
+          request.onerror=()=>reject(request.error||new Error('No se pudo abrir el almacenamiento local'));
+          request.onblocked=()=>reject(new Error('El almacenamiento local está ocupado por otra pestaña'));
+        });
+        return this._offlineDbPromise;
+      }
+      async saveOfflineProfile(username,profile) {
+        const db=await this.offlineDb();
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction('profiles','readwrite');
+          tx.objectStore('profiles').put({username,profile,savedAt:Date.now()});
+          tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+        });
+      }
+      async readOfflineProfile(username) {
+        const db=await this.offlineDb();
+        return new Promise((resolve,reject)=>{
+          const request=db.transaction('profiles','readonly').objectStore('profiles').get(username);
+          request.onsuccess=()=>resolve(request.result?.profile||null);
+          request.onerror=()=>reject(request.error);
+        });
+      }
+      async readOfflineQueue() {
+        const username=this.offlineAccountUsername||this.currentUser?.username;
+        if(!username)return [];
+        const legacyKey=this.offlineQueueKey(username);
+        try{
+          const db=await this.offlineDb();
+          let legacy=[];try{legacy=JSON.parse(localStorage.getItem(legacyKey)||'[]');}catch(_){}
+          if(Array.isArray(legacy)&&legacy.length){
+            await new Promise((resolve,reject)=>{
+              const tx=db.transaction('events','readwrite'),store=tx.objectStore('events');
+              for(const event of legacy)if(event?.id)store.put({key:username+':'+event.id,username,event});
+              tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+            });
+            localStorage.removeItem(legacyKey);
+          }
+          return await new Promise((resolve,reject)=>{
+            const request=db.transaction('events','readonly').objectStore('events').index('username').getAll(username);
+            request.onsuccess=()=>resolve((request.result||[]).map(item=>item.event).filter(Boolean));
+            request.onerror=()=>reject(request.error);
+          });
+        }catch(error){
+          console.warn('IndexedDB no disponible, usando almacenamiento local de respaldo:',error);
+          try{const q=JSON.parse(localStorage.getItem(legacyKey)||'[]');return Array.isArray(q)?q:[];}catch(_){return [];}
+        }
+      }
+      async enqueueOfflineEvent(event) {
         if(!this.isOfflineAccount||!this.offlineAccountUsername)return;
-        try { const q=this.readOfflineQueue(); if(!q.some(x=>x.id===event.id)){q.push({...event,createdAt:Date.now()});localStorage.setItem(this.offlineQueueKey(this.offlineAccountUsername),JSON.stringify(q));} }
-        catch(error){console.warn('No se pudo guardar la cola offline:',error);showCloudAuthMessage('No se pudo guardar la sincronización pendiente en este dispositivo.',true);}
+        const username=this.offlineAccountUsername,savedEvent={...event,createdAt:event.createdAt||Date.now()};
+        try{
+          const db=await this.offlineDb();
+          await new Promise((resolve,reject)=>{
+            const tx=db.transaction('events','readwrite');
+            tx.objectStore('events').put({key:username+':'+savedEvent.id,username,event:savedEvent});
+            tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+          });
+        }catch(error){
+          console.warn('No se pudo guardar en IndexedDB; se intentará el respaldo local:',error);
+          try{const key=this.offlineQueueKey(username),q=JSON.parse(localStorage.getItem(key)||'[]');if(!q.some(x=>x.id===savedEvent.id)){q.push(savedEvent);localStorage.setItem(key,JSON.stringify(q));}}
+          catch(fallbackError){console.error('No se pudo guardar la sincronización pendiente:',fallbackError);showCloudAuthMessage('El dispositivo no pudo guardar más datos pendientes. Libera espacio y vuelve a intentarlo.',true);}
+        }
+      }
+      async removeOfflineEvents(ids) {
+        const username=this.offlineAccountUsername||this.currentUser?.username;
+        if(!username||!ids?.length)return;
+        try{
+          const db=await this.offlineDb();
+          await new Promise((resolve,reject)=>{
+            const tx=db.transaction('events','readwrite'),store=tx.objectStore('events');
+            for(const id of ids)store.delete(username+':'+id);
+            tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+          });
+        }catch(error){
+          const key=this.offlineQueueKey(username);
+          try{const q=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify(q.filter(x=>!ids.includes(x.id))));}catch(_){}
+        }
       }
       async syncOfflineProgress() {
         if(this._syncingOffline||!navigator.onLine||!this.currentUser||!this.currentUser.username)return;
@@ -1182,8 +1272,7 @@ Guardar
             const auth=await cloudApi('/api/auth/me',{method:'GET'});
             if(!auth.user||!this.applyServerUser(auth.user,false))return;
           }
-          const key=this.offlineQueueKey(this.currentUser.username);
-          try{queue=JSON.parse(localStorage.getItem(key)||'[]');}catch(_){}
+          queue=await this.readOfflineQueue();
           if(!Array.isArray(queue)||!queue.length){this.setOfflineIndicator(false);return;}
           this.setOfflineIndicator(true);
           while(queue.length){
@@ -1191,10 +1280,11 @@ Guardar
             const data=await cloudApi('/api/offline/sync',{method:'POST',body:JSON.stringify({events:batch})});
             const ok=new Set(data.acceptedIds||[]);const bad=new Set((data.rejected||[]).map(x=>x.id));
             accepted+=ok.size;rejected+=bad.size;
-            queue=queue.filter(x=>!ok.has(x.id)&&!bad.has(x.id));
-            localStorage.setItem(key,JSON.stringify(queue));
+            if(ok.size)await this.removeOfflineEvents([...ok]);
+            queue=queue.filter(x=>!ok.has(x.id));
             if(data.user)this.applyServerUser(data.user,false);
-            if(!ok.size&&!bad.size)break;
+            // Los eventos rechazados permanecen guardados para evitar perder progreso.
+            if(bad.size||(!ok.size&&!bad.size))break;
           }
           this.setOfflineIndicator(queue.length>0);
           if(accepted||rejected){
@@ -1248,13 +1338,14 @@ Guardar
         const el=document.getElementById('ssi-offline-indicator');
         if(el)el.classList.toggle('hidden',!active);
       }
-      loadOfflineAccountProfile() {
+      async loadOfflineAccountProfile() {
         try {
           const cached=JSON.parse(localStorage.getItem('ssi_last_account_profile_v1')||'null');
           if(!cached||!cached.username||!cached.profile)return false;
           const key=this.offlineStorageKey(cached.username);
           let saved=null;try{saved=JSON.parse(localStorage.getItem(key)||'null');}catch(_){}
-          const source=saved?.profile||cached.profile;
+          let indexedProfile=null;try{indexedProfile=await this.readOfflineProfile(cached.username);}catch(_){}
+          const source=indexedProfile||saved?.profile||cached.profile;
           this.currentUser=this.normalizeLocalProfile(source,cached.username);
           this.authenticated=true;this.isGuest=true;this.isOfflineAccount=true;
           this.offlineAccountUsername=cached.username;
@@ -1338,6 +1429,7 @@ Guardar
           const username=this.isOfflineAccount?(this.offlineAccountUsername||this.currentUser.username||'Jugador'):'Invitado';
           const key=this.isOfflineAccount?this.offlineStorageKey(username):'ssi_guest_profile_v1';
           localStorage.setItem(key,JSON.stringify({username,profile:this.currentUser,savedAt:Date.now(),offline:true}));
+          this.saveOfflineProfile(username,this.currentUser).catch(error=>console.warn('No se pudo crear la copia local persistente del perfil:',error));
         } catch (error) { console.warn('No se pudo guardar el progreso local:', error); showCloudAuthMessage('El navegador no permitió guardar el progreso local.', true); }
       }
       applyServerUser(serverUser, hideGate = false) {
