@@ -3623,7 +3623,7 @@ Guardar
         // En Parkour de Lava, caer fuera de la pantalla debe terminar la prueba,
         // no consumir una vida y reaparecer en la isla inicial.
         const isLocalLavaRunner = arcadeState?.id === 'lava' && gameState === 'ARCADE' &&
-          (isArcadePvp ? this === (isHost ? player1 : player2) : this === player1);
+          (arcadePvpActive ? this === (isHost ? player1 : player2) : this === player1);
         if (!isLocalLavaRunner && (
           this.x < BLASTZONE.left ||
           this.x > BLASTZONE.right ||
@@ -7854,15 +7854,15 @@ function applyRoomState(data) {
     function updateLavaParkour(a,dt,now){
       a.lavaSpeed=Math.min(3.4,1.05+a.elapsed*.018);
       a.lavaY-=a.lavaSpeed*dt;
-      const localFighter=isArcadePvp?(isHost?player1:player2):player1;
-      const remoteFighter=isArcadePvp?(isHost?player2:player1):null;
-      if(isArcadePvp){if(localFighter)localFighter.update(remoteFighter||{x:-9999,y:-9999,width:1,height:1,stocks:1});}
+      const localFighter=arcadePvpActive?(isHost?player1:player2):player1;
+      const remoteFighter=arcadePvpActive?(isHost?player2:player1):null;
+      if(arcadePvpActive){if(localFighter)localFighter.update(remoteFighter||{x:-9999,y:-9999,width:1,height:1,stocks:1});}
       else player1.update({x:-9999,y:-9999,width:1,height:1,stocks:1});
       let shift=0;
       if(player1.y<260) shift=260-player1.y;
       else if(player1.y>455) shift=455-player1.y;
       if(shift){player1.y+=shift;if(player2)player2.y+=shift;a.platforms.forEach(p=>p.y+=shift);a.lavaY+=shift;a.cameraOffset+=shift;}
-      if(isArcadePvp&&isHost&&mpConn?.open&&now-arcadeParkourSyncAt>45){arcadeParkourSyncAt=now;try{mpConn.send({type:'ARCADE_PARKOUR_WORLD',world:{lavaY:a.lavaY,lavaSpeed:a.lavaSpeed,height:a.height,elapsed:a.elapsed,cameraOffset:a.cameraOffset,platforms:a.platforms}});}catch(_){}}
+      if(arcadePvpActive&&isHost&&mpConn?.open&&now-arcadeParkourSyncAt>45){arcadeParkourSyncAt=now;try{mpConn.send({type:'ARCADE_PARKOUR_WORLD',world:{lavaY:a.lavaY,lavaSpeed:a.lavaSpeed,height:a.height,elapsed:a.elapsed,cameraOffset:a.cameraOffset,platforms:a.platforms}});}catch(_){}}
       // Always keep a runway of platforms well above the visible camera.
       // The old nextLayerTrigger was not moved with the camera, so after a
       // long climb it could stop requesting new rows around ~200 m.
@@ -7879,19 +7879,19 @@ function applyRoomState(data) {
       arcadeSetPlatforms(a.platforms);
       a.nextLayerTrigger=top+220;
       a.height=Math.max(a.height,Math.floor(Math.max(0,a.cameraOffset)/10));
-      const runner=isArcadePvp?(isHost?player1:player2):player1;
+      const runner=arcadePvpActive?(isHost?player1:player2):player1;
       if(runner&&(runner.y+runner.height>=a.lavaY||runner.y>720||runner.x+runner.width<0||runner.x>STAGE_WIDTH)){arcadeEnd(`La lava te alcanzó. Altura: ${a.height} m`);return;}
     }
     function updateArcadeGame(now){const a=arcadeState;if(!a||a.ended)return;const dt=Math.min(2,(now-(arcadeLastFrame||now))/16.667);arcadeLastFrame=now;a.frame++;a.elapsed=(now-a.start)/1000;const id=a.id;
-      if(id==='lava'){updateLavaParkour(a,dt,now);if(a.ended)return;if(isArcadePvp)syncNetworkState(now);}
-      else {player1.update(player2);player2.update(player1);if(isArcadePvp)syncNetworkState(now);if(id==='bomb'){if(a.frame%38===0)a.bombs.push({x:60+Math.random()*1160,y:-30,r:17,vy:3+Math.random()*3});a.bombs.forEach(b=>{b.y+=b.vy*dt;if(b.y>600){b.dead=true;}if(player1&&Math.hypot((player1.x+player1.width/2)-b.x,(player1.y+player1.height/2)-b.y)<42){player1.applyKnockback?.(18,18,1,-90,player2,'ranged');b.dead=true;}else if(player2&&Math.hypot((player2.x+player2.width/2)-b.x,(player2.y+player2.height/2)-b.y)<42){player2.applyKnockback?.(18,18,1,-90,player1,'ranged');b.dead=true;}});a.bombs=a.bombs.filter(b=>!b.dead);}
+      if(id==='lava'){updateLavaParkour(a,dt,now);if(a.ended)return;if(arcadePvpActive)syncNetworkState(now);}
+      else {player1.update(player2);player2.update(player1);if(arcadePvpActive)syncNetworkState(now);if(id==='bomb'){if(a.frame%38===0)a.bombs.push({x:60+Math.random()*1160,y:-30,r:17,vy:3+Math.random()*3});a.bombs.forEach(b=>{b.y+=b.vy*dt;if(b.y>600){b.dead=true;}if(player1&&Math.hypot((player1.x+player1.width/2)-b.x,(player1.y+player1.height/2)-b.y)<42){player1.applyKnockback?.(18,18,1,-90,player2,'ranged');b.dead=true;}else if(player2&&Math.hypot((player2.x+player2.width/2)-b.x,(player2.y+player2.height/2)-b.y)<42){player2.applyKnockback?.(18,18,1,-90,player1,'ranged');b.dead=true;}});a.bombs=a.bombs.filter(b=>!b.dead);}
         if(id==='coin'){if(a.elapsed>=60){arcadeEnd(`Tiempo terminado. Recogiste ${a.coins/5} monedas`,true);return;}if(a.frame%24===0)a.coinsDrop.push({x:50+Math.random()*1180,y:-20,vy:2+Math.random()*2});a.coinsDrop.forEach(c=>{c.y+=c.vy*dt;if(c.y>590)c.dead=true;if(Math.hypot((player1.x+player1.width/2)-c.x,(player1.y+player1.height/2)-c.y)<34){a.coins+=5;c.dead=true;}});a.coinsDrop=a.coinsDrop.filter(c=>!c.dead);}
         if(id==='floor'){[player1,player2].forEach((f,i)=>{if(!f)return;const key=i?'groundTimer2':'groundTimer';if(f.grounded){a[key]=(a[key]||0)+dt/60;if(a[key]>1.5){f.damage+=.8*dt;f.vy=-9;a[key]=0;}}else a[key]=0;});}
-        if(id==='vampire'){if(isArcadePvp){const localFighter=isHost?player1:player2,opponent=isHost?player2:player1;if(localFighter.activeHitbox)a.lastAttack=now;if(now-a.lastAttack>5000)localFighter.damage+=.12*dt;const dealt=Math.max(0,(opponent.damage||0)-a.lastOpponentDamage);if(dealt>0)localFighter.damage=Math.max(0,localFighter.damage-dealt*.35);a.lastOpponentDamage=opponent.damage||0;}else{if(player1.activeHitbox)a.lastAttack=now;if(now-a.lastAttack>5000)player1.damage+=.12*dt;const dealt=Math.max(0,(player2.damage||0)-a.lastOpponentDamage);if(dealt>0)player1.damage=Math.max(0,player1.damage-dealt*.35);a.lastOpponentDamage=player2.damage||0;}}
+        if(id==='vampire'){if(arcadePvpActive){const localFighter=isHost?player1:player2,opponent=isHost?player2:player1;if(localFighter.activeHitbox)a.lastAttack=now;if(now-a.lastAttack>5000)localFighter.damage+=.12*dt;const dealt=Math.max(0,(opponent.damage||0)-a.lastOpponentDamage);if(dealt>0)localFighter.damage=Math.max(0,localFighter.damage-dealt*.35);a.lastOpponentDamage=opponent.damage||0;}else{if(player1.activeHitbox)a.lastAttack=now;if(now-a.lastAttack>5000)player1.damage+=.12*dt;const dealt=Math.max(0,(player2.damage||0)-a.lastOpponentDamage);if(dealt>0)player1.damage=Math.max(0,player1.damage-dealt*.35);a.lastOpponentDamage=player2.damage||0;}}
         if(id==='sudden'){[player1,player2].forEach(f=>{if(f.damage>300)f.stocks=0;});}
         if(id==='boss'){if(player2.damage>=100||player2.stocks<=0){a.bossWave++;player2.damage=0;player2.stocks=3;player2.x=800;player2.y=390;player2.vx=player2.vy=0;player2.invulnerableTimer=90;player2.name=`JEFE ${a.bossWave}`;player2.width*=1.08;player2.height*=1.08;}if(a.bossWave>5){arcadeEnd('¡Derrotaste a todos los jefes!',true);return;}}
         if(id==='titan'||id==='turbo'){/* modificadores de atributos activos durante toda la ronda */}
-        if(isArcadePvp&&(player1.stocks<=0||player2.stocks<=0)){const localFighter=isHost?player1:player2;const winner=player1.stocks<=0?player2:player1;const won=winner===localFighter;arcadeEnd(won?'¡Ganaste el reto!':'Tu rival ganó el reto.',won);return;}if(player1.stocks<=0){arcadeEnd('Has sido derrotado.');return;}if(player2.stocks<=0&&id!=='boss'){arcadeEnd('¡Victoria!',true);return;}
+        if(arcadePvpActive&&(player1.stocks<=0||player2.stocks<=0)){const localFighter=isHost?player1:player2;const winner=player1.stocks<=0?player2:player1;const won=winner===localFighter;arcadeEnd(won?'¡Ganaste el reto!':'Tu rival ganó el reto.',won);return;}if(player1.stocks<=0){arcadeEnd('Has sido derrotado.');return;}if(player2.stocks<=0&&id!=='boss'){arcadeEnd('¡Victoria!',true);return;}
       }
       updateProjectiles();updateParticles();updateHUD();
     }
