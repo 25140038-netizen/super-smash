@@ -723,6 +723,91 @@ app.post('/api/admin/claim', requireAuth, authLimiter, async (req, res) => {
 
 const ARCADE_MODE_IDS = ['lava','zero','sudden','bomb','floor','coin','titan','turbo','vampire','boss'];
 const ARCADE_DEFAULTS = Object.fromEntries(ARCADE_MODE_IDS.map(id => [id, ['lava','zero'].includes(id)]));
+const ARCADE_PVP_INVITE_MODES = new Set(['zero','sudden','titan','turbo','vampire']);
+
+app.post('/api/arcade/invitations', requireAuth, async (req, res) => {
+  const username = String(req.body?.username || '').trim().slice(0, 16);
+  const mode = String(req.body?.mode || '');
+  const fromPeerId = String(req.body?.peerId || '').trim().slice(0, 128);
+  if (!username || !ARCADE_PVP_INVITE_MODES.has(mode) || !fromPeerId) {
+    return res.status(400).json({ error: 'Jugador, modo o conexión no válidos.' });
+  }
+  try {
+    const target = await pool.query(
+      'SELECT id, username FROM ssi_users WHERE username_key=$1',
+      [username.toLowerCase()]
+    );
+    if (!target.rowCount) return res.status(404).json({ error: 'No existe una cuenta con ese nombre exacto.' });
+    if (String(target.rows[0].id) === String(req.session.userId)) {
+      return res.status(400).json({ error: 'No puedes invitarte a ti mismo.' });
+    }
+    const recent = await pool.query(
+      "SELECT COUNT(*)::int AS total FROM ssi_arcade_invitations WHERE from_user_id=$1 AND created_at>NOW()-INTERVAL '5 minutes'",
+      [req.session.userId]
+    );
+    if (recent.rows[0].total >= 12) return res.status(429).json({ error: 'Has enviado muchas invitaciones. Espera un momento.' });
+    const duplicate = await pool.query(
+      "SELECT id FROM ssi_arcade_invitations WHERE from_user_id=$1 AND to_user_id=$2 AND status='pending' AND expires_at>NOW() LIMIT 1",
+      [req.session.userId, target.rows[0].id]
+    );
+    if (duplicate.rowCount) return res.status(409).json({ error: 'Ya tienes una invitación pendiente para ese jugador.' });
+    const id = crypto.randomUUID();
+    const created = await pool.query(
+      "INSERT INTO ssi_arcade_invitations (id,from_user_id,to_user_id,mode,from_peer_id,expires_at) VALUES ($1,$2,$3,$4,$5,NOW()+INTERVAL '2 minutes') RETURNING expires_at",
+      [id, req.session.userId, target.rows[0].id, mode, fromPeerId]
+    );
+    return res.status(201).json({ id, username: target.rows[0].username, expiresAt: created.rows[0].expires_at });
+  } catch (error) { jsonError(res, error); }
+});
+
+app.get('/api/arcade/invitations/inbox', requireAuth, async (req, res) => {
+  try {
+    await pool.query("UPDATE ssi_arcade_invitations SET status='expired' WHERE to_user_id=$1 AND status='pending' AND expires_at<=NOW()", [req.session.userId]);
+    const result = await pool.query(
+      "SELECT i.id,i.mode,i.created_at,i.expires_at,u.username AS from_username FROM ssi_arcade_invitations i JOIN ssi_users u ON u.id=i.from_user_id WHERE i.to_user_id=$1 AND i.status='pending' AND i.expires_at>NOW() ORDER BY i.created_at DESC LIMIT 5",
+      [req.session.userId]
+    );
+    res.set('Cache-Control', 'no-store');
+    res.json({ invitations: result.rows });
+  } catch (error) { jsonError(res, error); }
+});
+
+app.post('/api/arcade/invitations/:id/respond', requireAuth, async (req, res) => {
+  const id = String(req.params.id || '');
+  const decision = String(req.body?.decision || '');
+  const peerId = String(req.body?.peerId || '').trim().slice(0, 128);
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !['accepted','rejected'].includes(decision) || (decision === 'accepted' && !peerId)) {
+    return res.status(400).json({ error: 'Respuesta de invitación no válida.' });
+  }
+  try {
+    const result = await pool.query(
+      "UPDATE ssi_arcade_invitations SET status=$1,to_peer_id=$2,responded_at=NOW() WHERE id=$3 AND to_user_id=$4 AND status='pending' AND expires_at>NOW() RETURNING id,status,mode,from_peer_id",
+      [decision, decision === 'accepted' ? peerId : null, id, req.session.userId]
+    );
+    if (!result.rowCount) return res.status(409).json({ error: 'La invitación ya expiró o fue respondida.' });
+    res.json({ ok: true, invitation: result.rows[0] });
+  } catch (error) { jsonError(res, error); }
+});
+
+app.get('/api/arcade/invitations/:id', requireAuth, async (req, res) => {
+  const id = String(req.params.id || '');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'Invitación no válida.' });
+  try {
+    const result = await pool.query(
+      "SELECT i.id,i.status,i.mode,i.to_peer_id,i.expires_at,u.username AS to_username FROM ssi_arcade_invitations i JOIN ssi_users u ON u.id=i.to_user_id WHERE i.id=$1 AND i.from_user_id=$2",
+      [id, req.session.userId]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'No se encontró esa invitación.' });
+    const invite = result.rows[0];
+    if (invite.status === 'pending' && new Date(invite.expires_at).getTime() <= Date.now()) {
+      await pool.query("UPDATE ssi_arcade_invitations SET status='expired' WHERE id=$1 AND status='pending'", [id]);
+      invite.status = 'expired';
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json({ invitation: invite });
+  } catch (error) { jsonError(res, error); }
+});
+
 app.get('/api/arcade/config', requireAuth, async (req, res) => {
   try {
     const result = await pool.query("SELECT setting_value FROM ssi_global_settings WHERE setting_key='arcade_modes'");
@@ -1416,6 +1501,20 @@ async function initializeDatabase() {
       PRIMARY KEY (user_id, event_id)
     );
     CREATE INDEX IF NOT EXISTS ssi_offline_events_user_day_idx ON ssi_offline_events(user_id, event_type, created_at DESC);
+    CREATE TABLE IF NOT EXISTS ssi_arcade_invitations (
+      id UUID PRIMARY KEY,
+      from_user_id UUID NOT NULL REFERENCES ssi_users(id) ON DELETE CASCADE,
+      to_user_id UUID NOT NULL REFERENCES ssi_users(id) ON DELETE CASCADE,
+      mode VARCHAR(20) NOT NULL,
+      from_peer_id VARCHAR(128) NOT NULL,
+      to_peer_id VARCHAR(128),
+      status VARCHAR(12) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','rejected','expired')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      expires_at TIMESTAMPTZ NOT NULL,
+      responded_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS ssi_arcade_invites_inbox_idx ON ssi_arcade_invitations(to_user_id, status, expires_at);
+    CREATE INDEX IF NOT EXISTS ssi_arcade_invites_sender_idx ON ssi_arcade_invitations(from_user_id, created_at DESC);
     DELETE FROM ssi_matches WHERE started_at < NOW() - INTERVAL '30 days';
   `);
 }
