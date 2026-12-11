@@ -98,10 +98,37 @@ app.use(session({
 
 // Las respuestas de cuenta, inventario, ranking y partidas nunca deben quedar
 // almacenadas por cachés intermedias o navegadores compartidos.
-app.use('/api', (_req, res, next) => {
+const apiWriteLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 180,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Demasiadas operaciones. Espera un momento e inténtalo de nuevo.' }
+});
+
+app.use('/api', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Vary', 'Cookie');
+
+  // Las escrituras autenticadas solo deben proceder del mismo origen del juego.
+  // Sec-Fetch-Site cubre navegadores modernos cuando Origin no está presente.
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    const origin = req.get('origin');
+    if (origin) {
+      try {
+        const parsedOrigin = new URL(origin);
+        if (parsedOrigin.host !== req.get('host') || parsedOrigin.protocol !== req.protocol + ':') {
+          return res.status(403).json({ error: 'Origen no autorizado.' });
+        }
+      } catch {
+        return res.status(403).json({ error: 'Origen no válido.' });
+      }
+    } else if (req.get('sec-fetch-site') === 'cross-site') {
+      return res.status(403).json({ error: 'Solicitud externa bloqueada.' });
+    }
+    return apiWriteLimiter(req, res, next);
+  }
   next();
 });
 
@@ -1394,7 +1421,7 @@ app.post('/api/daily/streak/claim', requireAuth, async(req,res)=>{
  const u=await client.query('UPDATE ssi_users SET profile=$1::jsonb,updated_at=NOW() WHERE id=$2 RETURNING id,username,profile,created_at,role',[JSON.stringify(p),row.id]);await client.query('COMMIT');res.json({user:publicUser(u.rows[0]),day,prize:granted,avatarDrop,coins:granted.type==='coins'?granted.amount:0,weeklyReward:granted.type==='weekly'?granted:null});
  }catch(e){await client.query('ROLLBACK').catch(()=>{});jsonError(res,e);}finally{client.release();}
 });
-app.post('/api/daily/progress', requireAuth, async(req,res)=>{
+app.post('/api/daily/progress', requireAuth, matchLimiter, async(req,res)=>{
  const type=String(req.body?.type||'');const amount=clampInt(req.body?.amount,0,10000,0);if(!['damage','matches','wins','specials','jumps','minutes'].includes(type)||!amount)return res.status(400).json({error:'Progreso no válido.'});
  if(type==='minutes'){
   if(amount!==1)return res.status(400).json({error:'El tiempo debe registrarse minuto a minuto.'});
