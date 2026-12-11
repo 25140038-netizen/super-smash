@@ -19,6 +19,8 @@ check('Node.js 20 o superior', Number(String(pkg.engines?.node || '').match(/\d+
 check('Sesiones protegidas en producción', server.includes("SESSION_SECRET.length < 32") && server.includes('httpOnly: true') && server.includes('secure: IS_PRODUCTION'), 'Se exige secreto robusto y cookie HTTP-only/secure.');
 check('Contraseñas con hash', server.includes('bcrypt.hash(password, 12)') && server.includes('bcrypt.compare(password, row.password_hash)'), 'Registro e inicio usan bcrypt.');
 check('Límites de solicitudes', server.includes('authLimiter') && server.includes('matchLimiter'), 'Se encontraron limitadores para autenticación y partidas.');
+check('Escrituras API protegidas', server.includes("req.get('origin')") && server.includes("req.get('sec-fetch-site') === 'cross-site'") && server.includes('apiWriteLimiter'), 'Las escrituras rechazan orígenes cruzados y tienen límite global.');
+check('Progreso diario limitado', server.includes("app.post('/api/daily/progress', requireAuth, matchLimiter"), 'El avance de misiones tiene límite de solicitudes.');
 check('API no almacenable', server.includes("Cache-Control', 'no-store, private") && server.includes("Vary', 'Cookie"), 'Las respuestas API evitan cachés compartidas.');
 check('Health check de base de datos', server.includes("app.get('/api/health'") && server.includes('SELECT 1'), 'La disponibilidad incluye una consulta a PostgreSQL.');
 check('HTML del juego presente', html.includes('name="ssi-build"') && html.includes('id="gameCanvas"'), 'El shell contiene sus marcadores de versión y canvas.');
