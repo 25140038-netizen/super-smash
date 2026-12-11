@@ -7541,7 +7541,7 @@ function applyRoomState(data) {
       const invite=arcadeIncomingInvitation;if(!invite)return;
       const toast=document.getElementById('arcade-invite-toast');
       if(decision==='accepted'){
-        if(arcadePvpActive||isOnlineMatch||gameState==='PLAYING'||gameState==='ARCADE'){
+        if(arcadePvpActive||isOnlineMatch||gameState==='PLAYING'||gameState==='PAUSED'||gameState==='INTRO'||gameState==='ARCADE'||gameState==='ARCADE_PAUSED'){
           arcadeInviteStatus('Vuelve al menú y termina tu partida antes de aceptar.','text-amber-300');return;
         }
         if(typeof Peer==='undefined'){arcadeInviteStatus('No se cargó la conexión de juego. Recarga la página.','text-rose-300');return;}
