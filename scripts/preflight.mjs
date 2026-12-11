@@ -1,0 +1,38 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+
+const root = process.cwd();
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const checks = [];
+function check(label, condition, detail) {
+  checks.push({ label, ok: Boolean(condition), detail });
+}
+
+const pkg = JSON.parse(read('package.json'));
+const server = read('server.js');
+const html = read('public/index.html');
+const sw = read('public/sw.js');
+const manifest = JSON.parse(read('public/manifest.json'));
+
+check('Node.js 20 o superior', Number(String(pkg.engines?.node || '').match(/\\d+/)?.[0] || 0) >= 20, 'El proyecto declara Node >=20.');
+check('Sesiones protegidas en producción', server.includes("SESSION_SECRET.length < 32") && server.includes('httpOnly: true') && server.includes('secure: IS_PRODUCTION'), 'Se exige secreto robusto y cookie HTTP-only/secure.');
+check('Contraseñas con hash', server.includes('bcrypt.hash(password, 12)') && server.includes('bcrypt.compare(password, row.password_hash)'), 'Registro e inicio usan bcrypt.');
+check('Límites de solicitudes', server.includes('authLimiter') && server.includes('matchLimiter'), 'Se encontraron limitadores para autenticación y partidas.');
+check('API no almacenable', server.includes("Cache-Control', 'no-store, private") && server.includes("Vary', 'Cookie"), 'Las respuestas API evitan cachés compartidas.');
+check('Health check de base de datos', server.includes("app.get('/api/health'") && server.includes('SELECT 1'), 'La disponibilidad incluye una consulta a PostgreSQL.');
+check('HTML del juego presente', html.includes('name="ssi-build"') && html.includes('id="gameCanvas"'), 'El shell contiene sus marcadores de versión y canvas.');
+check('PWA configurada', html.includes('./manifest.json') && html.includes("navigator.serviceWorker.register('./sw.js'"), 'Manifest y Service Worker enlazados.');
+check('Manifest con alcance coherente', manifest.scope === './' && manifest.start_url.startsWith('./'), 'start_url y scope son relativos a la app.');
+check('Shell offline cacheado', sw.includes("'./index.html'") && sw.includes("'./manifest.json'") && sw.includes('request.mode === \'navigate\''), 'El Service Worker incluye el HTML y navegación offline.');
+check('La caché no sustituye el shell por HTML genérico', sw.includes('name="ssi-build"') && sw.includes('id="gameCanvas"'), 'Solo acepta HTML que contiene los marcadores del juego.');
+
+let failed = 0;
+for (const item of checks) {
+  const status = item.ok ? 'OK' : 'FALLO';
+  console.log(`[${status}] ${item.label}: ${item.detail}`);
+  if (!item.ok) failed++;
+}
+console.log(`\\nResultado: ${checks.length - failed}/${checks.length} comprobaciones estáticas correctas.`);
+if (failed) process.exitCode = 1;
+else console.log('Nota: esto no sustituye las pruebas manuales de navegador, móvil y multijugador.');
