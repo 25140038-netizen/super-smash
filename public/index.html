@@ -537,6 +537,7 @@ Guardar
     let arcadeInvitePollTimer = null;
     let arcadeOutgoingPollTimer = null;
     let arcadeOutgoingInviteId = null;
+    let arcadeOutgoingAcceptedAt = 0;
     let arcadeIncomingInvitation = null;
     let arcadeIncomingSeen = new Set();
     let arcadePvpActive = false;
@@ -7512,7 +7513,7 @@ function applyRoomState(data) {
       try{
         const result=await cloudApi('/api/arcade/invitations/'+encodeURIComponent(arcadeOutgoingInviteId));
         const invite=result.invitation;
-        if(invite.status==='accepted'){arcadeInviteStatus('¡Aceptó el reto! Abriendo el combate...','text-emerald-300');if(arcadeOutgoingPollTimer){clearInterval(arcadeOutgoingPollTimer);arcadeOutgoingPollTimer=null;}}
+        if(invite.status==='accepted'){if(!arcadeOutgoingAcceptedAt)arcadeOutgoingAcceptedAt=Date.now();arcadeInviteStatus('¡Aceptó el reto! Abriendo el combate...','text-emerald-300');if(arcadePvpActive){if(arcadeOutgoingPollTimer){clearInterval(arcadeOutgoingPollTimer);arcadeOutgoingPollTimer=null;}arcadeOutgoingAcceptedAt=0;}else if(Date.now()-arcadeOutgoingAcceptedAt>30000){arcadeInviteStatus('Aceptó, pero no se pudo abrir la conexión. Intenta otra vez.','text-rose-300');arcadeOutgoingInviteId=null;arcadeOutgoingAcceptedAt=0;arcadeDestroyInvitePeer();}}
         else if(invite.status==='rejected'||invite.status==='expired'){
           arcadeInviteStatus(invite.status==='rejected'?'El jugador rechazó la invitación.':'La invitación expiró.','text-amber-300');
           arcadeOutgoingInviteId=null;arcadeDestroyInvitePeer();
@@ -7568,7 +7569,8 @@ function applyRoomState(data) {
       const handshakeTimeout=setTimeout(()=>{if(!state.started){arcadeInviteStatus('La conexión tardó demasiado. Intenta enviar el reto otra vez.','text-rose-300');try{conn.close();}catch(_){}arcadeDestroyInvitePeer();}},20000);
       const begin=()=>{
         if(state.started||!state.hello||!state.ready||!conn.open)return;
-        state.started=true;clearTimeout(handshakeTimeout);
+        state.started=true;clearTimeout(handshakeTimeout);arcadeOutgoingAcceptedAt=0;
+        if(arcadeOutgoingPollTimer){clearInterval(arcadeOutgoingPollTimer);arcadeOutgoingPollTimer=null;}
         mpConn=conn;isHost=amHost;isOnlineMatch=true;isRoomMatch=false;isZombieMode=false;
         mpStateSequence=0;mpRemoteStateSequence=-1;mpLastRemoteStateAt=0;lastNetworkSyncAt=-Infinity;
         arcadePvpActive=true;
@@ -7596,7 +7598,7 @@ function applyRoomState(data) {
       conn.on('close',()=>{
         if(arcadeInviteConn===conn)arcadeInviteConn=null;
         if(mpConn===conn)mpConn=null;
-        if(arcadePvpActive&&gameState==='ARCADE'){arcadePvpActive=false;isOnlineMatch=false;arcadeEnd('Tu rival se desconectó. ¡Victoria!',true);}
+        if(arcadePvpActive&&gameState==='ARCADE'){arcadePvpActive=false;isOnlineMatch=false;try{arcadeInvitePeer?.destroy();}catch(_){}arcadeInvitePeer=null;arcadeEnd('Tu rival se desconectó. ¡Victoria!',true);}
       });
       conn.on('error',err=>console.warn('Arcade P2P connection error:',err));
     }
@@ -7829,7 +7831,7 @@ function applyRoomState(data) {
       else {player1.update(player2);player2.update(player1);if(isArcadePvp)syncNetworkState(now);if(id==='bomb'){if(a.frame%38===0)a.bombs.push({x:60+Math.random()*1160,y:-30,r:17,vy:3+Math.random()*3});a.bombs.forEach(b=>{b.y+=b.vy*dt;if(b.y>600){b.dead=true;}if(player1&&Math.hypot((player1.x+player1.width/2)-b.x,(player1.y+player1.height/2)-b.y)<42){player1.applyKnockback?.(18,18,1,-90,player2,'ranged');b.dead=true;}else if(player2&&Math.hypot((player2.x+player2.width/2)-b.x,(player2.y+player2.height/2)-b.y)<42){player2.applyKnockback?.(18,18,1,-90,player1,'ranged');b.dead=true;}});a.bombs=a.bombs.filter(b=>!b.dead);}
         if(id==='coin'){if(a.elapsed>=60){arcadeEnd(`Tiempo terminado. Recogiste ${a.coins/5} monedas`,true);return;}if(a.frame%24===0)a.coinsDrop.push({x:50+Math.random()*1180,y:-20,vy:2+Math.random()*2});a.coinsDrop.forEach(c=>{c.y+=c.vy*dt;if(c.y>590)c.dead=true;if(Math.hypot((player1.x+player1.width/2)-c.x,(player1.y+player1.height/2)-c.y)<34){a.coins+=5;c.dead=true;}});a.coinsDrop=a.coinsDrop.filter(c=>!c.dead);}
         if(id==='floor'){[player1,player2].forEach((f,i)=>{if(!f)return;const key=i?'groundTimer2':'groundTimer';if(f.grounded){a[key]=(a[key]||0)+dt/60;if(a[key]>1.5){f.damage+=.8*dt;f.vy=-9;a[key]=0;}}else a[key]=0;});}
-        if(id==='vampire'){if(isArcadePvp){[player1,player2].forEach((fighter,i)=>{const attackKey=i?'lastAttack2':'lastAttack1',damageKey=i?'lastOpponentDamage2':'lastOpponentDamage1',opponent=i?player1:player2;if(fighter.activeHitbox)a[attackKey]=now;if(now-(a[attackKey]||now)>5000)fighter.damage+=.12*dt;const dealt=Math.max(0,(opponent.damage||0)-(a[damageKey]||0));if(dealt>0)fighter.damage=Math.max(0,fighter.damage-dealt*.35);a[damageKey]=opponent.damage||0;});}else{if(player1.activeHitbox)a.lastAttack=now;if(now-a.lastAttack>5000)player1.damage+=.12*dt;const dealt=Math.max(0,(player2.damage||0)-a.lastOpponentDamage);if(dealt>0)player1.damage=Math.max(0,player1.damage-dealt*.35);a.lastOpponentDamage=player2.damage||0;}}
+        if(id==='vampire'){if(isArcadePvp){const localFighter=isHost?player1:player2,opponent=isHost?player2:player1;if(localFighter.activeHitbox)a.lastAttack=now;if(now-a.lastAttack>5000)localFighter.damage+=.12*dt;const dealt=Math.max(0,(opponent.damage||0)-a.lastOpponentDamage);if(dealt>0)localFighter.damage=Math.max(0,localFighter.damage-dealt*.35);a.lastOpponentDamage=opponent.damage||0;}else{if(player1.activeHitbox)a.lastAttack=now;if(now-a.lastAttack>5000)player1.damage+=.12*dt;const dealt=Math.max(0,(player2.damage||0)-a.lastOpponentDamage);if(dealt>0)player1.damage=Math.max(0,player1.damage-dealt*.35);a.lastOpponentDamage=player2.damage||0;}}
         if(id==='sudden'){[player1,player2].forEach(f=>{if(f.damage>300)f.stocks=0;});}
         if(id==='boss'){if(player2.damage>=100||player2.stocks<=0){a.bossWave++;player2.damage=0;player2.stocks=3;player2.x=800;player2.y=390;player2.vx=player2.vy=0;player2.invulnerableTimer=90;player2.name=`JEFE ${a.bossWave}`;player2.width*=1.08;player2.height*=1.08;}if(a.bossWave>5){arcadeEnd('¡Derrotaste a todos los jefes!',true);return;}}
         if(id==='titan'||id==='turbo'){/* modificadores de atributos activos durante toda la ronda */}
