@@ -411,7 +411,7 @@ Cambiar en Tienda <i class="fa-solid fa-arrow-right ml-1"></i></button></div><di
     <span class="text-[10px] font-black tracking-wider text-cyan-200 whitespace-nowrap"><i class="fa-solid fa-user-plus mr-1"></i> RETAR A UN JUGADOR</span>
     <input id="arcade-invite-username" maxlength="16" autocomplete="off" placeholder="Nombre exacto del jugador" class="min-w-[130px] flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400">
     <select id="arcade-invite-mode" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white">
-      <option value="zero">Gravedad Cero</option><option value="sudden">Muerte Instantánea</option><option value="titan">Modo Gigantes</option><option value="turbo">Modo Turbo</option><option value="vampire">Modo Vampiro</option>
+      <option value="lava">Parkour Infinito de Lava</option><option value="zero">Gravedad Cero</option><option value="sudden">Muerte Instantánea</option><option value="titan">Modo Gigantes</option><option value="turbo">Modo Turbo</option><option value="vampire">Modo Vampiro</option>
     </select>
     <button id="arcade-invite-send" type="button" class="rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 px-3 py-2 text-xs font-black text-white"><i class="fa-solid fa-paper-plane mr-1"></i> INVITAR</button>
   </div>
@@ -541,6 +541,7 @@ Guardar
     let arcadeIncomingInvitation = null;
     let arcadeIncomingSeen = new Set();
     let arcadePvpActive = false;
+    let arcadeRoomWaiting=false, arcadeRoomLocalReady=false, arcadeRoomRemoteReady=false, arcadeRoomMode=null, arcadeParkourSyncAt=0;
 
     let arcadeLastFrame = 0;
     let arcadeOriginalPlatforms = null;
@@ -4775,7 +4776,7 @@ Guardar
       });
     });
     document.getElementById('btn-start-multiplayer').addEventListener('click', openMultiplayerOptions);
-    document.getElementById('btn-rematch').addEventListener('click', () => restartCurrentMode());
+    document.getElementById('btn-rematch').addEventListener('click', () => { if(arcadeRoomWaiting){arcadeRoomReadyAgain();return;} restartCurrentMode(); });
     document.getElementById('btn-pause').addEventListener('click', togglePause);
     document.getElementById('btn-resume').addEventListener('click', togglePause);
     document.getElementById('btn-restart-pause').addEventListener('click', () => restartCurrentMode());
@@ -7479,7 +7480,7 @@ function applyRoomState(data) {
       const el=document.getElementById('arcade-invite-status');
       if(el){el.className='mt-1 min-h-3 text-[10px] '+color;el.textContent=message;}
     }
-    function arcadeInviteModeName(mode){return ({zero:'Gravedad Cero',sudden:'Muerte Instantánea',titan:'Modo Gigantes',turbo:'Modo Turbo',vampire:'Modo Vampiro'})[mode]||'Arcade';}
+    function arcadeInviteModeName(mode){return ({lava:'Parkour Infinito de Lava',zero:'Gravedad Cero',sudden:'Muerte Instantánea',titan:'Modo Gigantes',turbo:'Modo Turbo',vampire:'Modo Vampiro'})[mode]||'Arcade';}
     function arcadeDestroyInvitePeer(){
       if(arcadeOutgoingPollTimer){clearInterval(arcadeOutgoingPollTimer);arcadeOutgoingPollTimer=null;}
       if(arcadeInvitePeer){try{arcadeInvitePeer.destroy();}catch(_){} arcadeInvitePeer=null;}
@@ -7569,7 +7570,7 @@ function applyRoomState(data) {
       const handshakeTimeout=setTimeout(()=>{if(!state.started){arcadeInviteStatus('La conexión tardó demasiado. Intenta enviar el reto otra vez.','text-rose-300');try{conn.close();}catch(_){}arcadeDestroyInvitePeer();}},20000);
       const begin=()=>{
         if(state.started||!state.hello||!state.ready||!conn.open)return;
-        state.started=true;clearTimeout(handshakeTimeout);arcadeOutgoingAcceptedAt=0;
+        state.started=true;clearTimeout(handshakeTimeout);arcadeOutgoingAcceptedAt=0;arcadeRoomWaiting=false;arcadeRoomLocalReady=false;arcadeRoomRemoteReady=false;arcadeRoomMode=mode;
         if(arcadeOutgoingPollTimer){clearInterval(arcadeOutgoingPollTimer);arcadeOutgoingPollTimer=null;}
         mpConn=conn;isHost=amHost;isOnlineMatch=true;isRoomMatch=false;isZombieMode=false;
         mpStateSequence=0;mpRemoteStateSequence=-1;mpLastRemoteStateAt=0;lastNetworkSyncAt=-Infinity;
@@ -7584,7 +7585,7 @@ function applyRoomState(data) {
       });
       conn.on('data',data=>{
         if(!data||typeof data!=='object')return;
-        if(data.type==='ARCADE_HELLO'){
+        if(data.type==='ARCADE_ROOM_READY'){arcadeRoomRemoteReady=true;arcadeRoomTryRestart();}else if(data.type==='ARCADE_ROOM_START'){arcadeRoomMode=String(data.mode||arcadeRoomMode||'zero');arcadeRoomWaiting=false;arcadeRoomLocalReady=false;arcadeRoomRemoteReady=false;startArcadeMode(arcadeRoomMode,null,true,amHost);}else if(data.type==='ARCADE_PARKOUR_WORLD'){if(arcadePvpActive&&arcadeState?.id==='lava'&&!amHost&&data.world){const w=data.world;arcadeState.lavaY=Number(w.lavaY)||arcadeState.lavaY;arcadeState.lavaSpeed=Number(w.lavaSpeed)||arcadeState.lavaSpeed;arcadeState.height=Math.max(arcadeState.height,Number(w.height)||0);arcadeState.elapsed=Number(w.elapsed)||arcadeState.elapsed;arcadeState.cameraOffset=Number(w.cameraOffset)||0;if(Array.isArray(w.platforms)){arcadeState.platforms=w.platforms.filter(p=>[p.x,p.y,p.w,p.h].every(v=>Number.isFinite(Number(v)))).slice(0,180);arcadeSetPlatforms(arcadeState.platforms);}}}else if(data.type==='ARCADE_HELLO'){
           if(data.protocol!==MP_PROTOCOL||data.mode!==mode){try{conn.close();}catch(_){}return;}
           remotePlayerInfo={name:String(data.name||'Rival').slice(0,24),charId:CHARACTERS[data.charId]?data.charId:'warrior',accessories:Array.isArray(data.accessories)?data.accessories.filter(id=>ACCESSORIES.some(a=>a.id===id)):[],avatarId:PROFILE_AVATAR_BY_ID[data.avatarId]?data.avatarId:null};
           state.hello=true;
@@ -7687,13 +7688,14 @@ function applyRoomState(data) {
       if(id==='titan'){[player1,player2].forEach(f=>{f.width*=2;f.height*=2;f.x-=35;f.y-=35;f.stats.speed*=.78;});}
       if(id==='turbo'){[player1,player2].forEach(f=>{f.stats.speed*=2;f.stats.attackCooldown=Math.max(1,(f.stats.attackCooldown||20)/2);});}
       if(id==='lava'){
-        player2=null;
+        if(!pvp)player2=null;
         const mainIsland={...(arcadeOriginalPlatforms.find(p=>p.isMain)||arcadeOriginalPlatforms[0])};
         arcadeState.platforms=[mainIsland];
         arcadeState.lastPlatX=mainIsland.x+mainIsland.w/2;
         arcadeState.lastPlatW=mainIsland.w;
-        player1.x=mainIsland.x+mainIsland.w/2-player1.width/2;
+        player1.x=mainIsland.x+mainIsland.w/2-player1.width/2-(pvp&&amHost?90:pvp?-90:0);
         player1.y=mainIsland.y-player1.height;
+        if(pvp&&player2){player2.x=mainIsland.x+mainIsland.w/2-player2.width/2+(amHost?90:-90);player2.y=mainIsland.y-player2.height;player2.vx=player2.vy=0;player2.grounded=true;player2.jumpsLeft=player2.stats.maxJumps;}
         player1.vx=0; player1.vy=0; player1.grounded=true;
         player1.jumpsLeft=player1.stats.maxJumps;
         const cfg0=arcadeLavaWidth(mainIsland.y);
@@ -7714,19 +7716,13 @@ function applyRoomState(data) {
       gameState='ARCADE'; matchStartTime=Date.now(); arcadeLastFrame=performance.now();
       beginCloudMatch('arcade',id); updateTouchControls(); updateNavbarState(); updateHUD();
     }
+    function arcadeRoomReadyAgain(){if(!arcadeRoomWaiting||!mpConn?.open)return;arcadeRoomLocalReady=true;const b=document.getElementById('btn-rematch');if(b)b.textContent='ESPERANDO AL RIVAL...';try{mpConn.send({type:'ARCADE_ROOM_READY'});}catch(error){console.warn(error);}arcadeRoomTryRestart();}
+    function arcadeRoomTryRestart(){if(!arcadeRoomWaiting||!arcadeRoomLocalReady||!arcadeRoomRemoteReady||!mpConn?.open)return;arcadeRoomWaiting=false;arcadeRoomLocalReady=false;arcadeRoomRemoteReady=false;const mode=arcadeRoomMode||'zero';try{mpConn.send({type:'ARCADE_ROOM_START',mode});}catch(_){}startArcadeMode(mode,null,true,isHost);}
     async function arcadeEnd(message, completed=false){
       if(!arcadeState||arcadeState.ended)return;
       const endedState=arcadeState;
       endedState.ended=true;gameState='GAMEOVER';arcadeResetModifiers();
-      if(arcadePvpActive){
-        arcadePvpActive=false;
-        const finishedConn=mpConn,finishedPeer=arcadeInvitePeer;
-        setTimeout(()=>{
-          if(mpConn===finishedConn){try{finishedConn?.close();}catch(_){}mpConn=null;isOnlineMatch=false;}
-          if(arcadeInvitePeer===finishedPeer){try{finishedPeer?.destroy();}catch(_){}arcadeInvitePeer=null;}
-          if(arcadeInviteConn===finishedConn)arcadeInviteConn=null;
-        },2200);
-      }
+      if(arcadePvpActive){arcadePvpActive=false;arcadeRoomWaiting=!!(mpConn&&mpConn.open&&arcadeInvitePeer&&!arcadeInvitePeer.destroyed);arcadeRoomMode=endedState.id;arcadeRoomLocalReady=false;arcadeRoomRemoteReady=false;}
       // Present the result immediately. Saving rewards can take time when
       // Render is waking up, but must never block the defeat screen or controls.
       const title=document.getElementById('winner-banner');
@@ -7735,8 +7731,8 @@ function applyRoomState(data) {
       if(detail)detail.textContent=message+' · Guardando progreso...';
       const coinText=document.getElementById('reward-coins-text');if(coinText)coinText.textContent='+0 Monedas';
       const cupText=document.getElementById('reward-cups-text');if(cupText)cupText.textContent='+0 Copas';
-      const rematch=document.getElementById('btn-rematch');if(rematch)rematch.classList.add('hidden');
-      const endButton=document.getElementById('btn-menu-from-end');if(endButton)endButton.textContent='VOLVER AL MENÚ';
+      const rematch=document.getElementById('btn-rematch');if(rematch){rematch.classList.toggle('hidden',!arcadeRoomWaiting);rematch.textContent='OTRA PARTIDA EN LA SALA';}
+      const endButton=document.getElementById('btn-menu-from-end');if(endButton)endButton.textContent=arcadeRoomWaiting?'SALIR DE LA SALA':'VOLVER AL MENÚ';
       const damageStat=document.getElementById('stat-damage');if(damageStat)damageStat.textContent=`${Math.floor(player1?.totalDamageDealt||0)}%`;
       const kosStat=document.getElementById('stat-kos');if(kosStat)kosStat.textContent=String(player1?.kos||0);
       const timeStat=document.getElementById('stat-time');if(timeStat){const elapsed=Math.max(0,Math.floor((performance.now()-endedState.start)/1000));timeStat.textContent=`${String(Math.floor(elapsed/60)).padStart(2,'0')}:${String(elapsed%60).padStart(2,'0')}`;}
