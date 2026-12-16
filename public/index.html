@@ -7951,10 +7951,13 @@ function applyRoomState(data) {
       const remoteFighter=arcadePvpActive?(isHost?player2:player1):null;
       if(arcadePvpActive){if(localFighter)localFighter.update(remoteFighter||{x:-9999,y:-9999,width:1,height:1,stocks:1});}
       else player1.update({x:-9999,y:-9999,width:1,height:1,stocks:1});
+      // The camera must follow the local runner on BOTH ends of a PvP Parkour match.
+      // On the guest client player1 is the remote host and player2 is the guest.
+      const cameraRunner=arcadePvpActive?localFighter:player1;
       let shift=0;
-      if(player1.y<260) shift=260-player1.y;
-      else if(player1.y>455) shift=455-player1.y;
-      if(shift){player1.y+=shift;if(player2)player2.y+=shift;a.platforms.forEach(p=>p.y+=shift);a.lavaY+=shift;a.cameraOffset+=shift;}
+      if(cameraRunner&&cameraRunner.y<260) shift=260-cameraRunner.y;
+      else if(cameraRunner&&cameraRunner.y>455) shift=455-cameraRunner.y;
+      if(shift){if(player1)player1.y+=shift;if(player2)player2.y+=shift;a.platforms.forEach(p=>p.y+=shift);a.lavaY+=shift;a.cameraOffset+=shift;}
       if(arcadePvpActive&&isHost&&mpConn?.open&&now-arcadeParkourSyncAt>45){arcadeParkourSyncAt=now;try{mpConn.send({type:'ARCADE_PARKOUR_WORLD',world:{lavaY:a.lavaY,lavaSpeed:a.lavaSpeed,height:a.height,elapsed:a.elapsed,cameraOffset:a.cameraOffset,platforms:a.platforms}});}catch(_){}}
       // Always keep a runway of platforms well above the visible camera.
       // The old nextLayerTrigger was not moved with the camera, so after a
