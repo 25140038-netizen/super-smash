@@ -7823,6 +7823,15 @@ function applyRoomState(data) {
         player2.arcadeCharacterId=pvp&&amHost?remotePlayerInfo.charId:equippedId;
         if(pvp)player2.isRemote=!!amHost;
       }
+      // Lock the local/remote roles explicitly after character setup.
+      // The inviter controls P1; the player accepting the invite controls P2.
+      if(pvp){
+        const localFighter=amHost?player1:player2;
+        const remoteFighter=amHost?player2:player1;
+        Object.keys(localInputs).forEach(key=>{localInputs[key]=false;});
+        if(localFighter){localFighter.isRemote=false;localFighter.inputs={...localInputs};}
+        if(remoteFighter){remoteFighter.isRemote=true;remoteFighter.inputs={left:false,right:false,jump:false,jumpPressed:false,shield:false,attackLight:false,attackHeavy:false,attackSpecial:false};}
+      }
       const label1=document.getElementById('hud-p1-user-label');if(label1)label1.textContent=player1.name.toUpperCase();
       const label2=document.getElementById('hud-bot-name');if(label2&&player2)label2.textContent=player2.name.toUpperCase();
       const tag=document.getElementById('hud-difficulty-tag');if(tag)tag.textContent=pvp?'ARCADE 1 VS 1':'ARCADE';
