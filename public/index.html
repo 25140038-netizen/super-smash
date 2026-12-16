@@ -5857,7 +5857,7 @@ function leaveRoom(silent = false, notify = true) {
         const remoteFighter=isHost?player2:player1;
         if(remoteFighter)remoteFighter.accessoryIds=Array.isArray(data.accessories)?data.accessories.filter(id=>ACCESSORIES.some(a=>a.id===id)):[];
       }
-      else if (data.type === 'STATE_UPDATE') {
+      else if (data.type === 'STATE_UPDATE' || data.type === 'ARCADE_STATE_UPDATE') {
         const remoteFighter = isHost ? player2 : player1;
         const seq = Number(data.seq);
         if (remoteFighter && Number.isFinite(Number(data.x)) && Number.isFinite(Number(data.y)) &&
@@ -5868,7 +5868,14 @@ function leaveRoom(silent = false, notify = true) {
           remoteFighter.targetX = nextX;
           remoteFighter.targetY = nextY;
           remoteFighter.isRemote = true;
-          if (!remoteFighter.networkPositionInitialized) {
+          if (data.type === 'ARCADE_STATE_UPDATE') {
+            // Arcade PvP: aplica la posición recibida directamente para que
+            // el rival nunca se quede visualmente congelado si la interpolación
+            // del luchador remoto no alcanza a ejecutarse en ese frame.
+            remoteFighter.x = nextX;
+            remoteFighter.y = nextY;
+            remoteFighter.networkPositionInitialized = true;
+          } else if (!remoteFighter.networkPositionInitialized) {
             remoteFighter.x = nextX; remoteFighter.y = nextY;
             remoteFighter.networkPositionInitialized = true;
           }
@@ -5984,7 +5991,7 @@ function leaveRoom(silent = false, notify = true) {
       if (!localFighter) return;
       lastNetworkSyncAt = now;
       mpConn.send({
-        type: 'STATE_UPDATE',
+        type: arcadePvpActive ? 'ARCADE_STATE_UPDATE' : 'STATE_UPDATE',
         seq: ++mpStateSequence,
         sentAt: Date.now(),
         x: localFighter.x,
